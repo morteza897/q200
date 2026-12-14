@@ -13,16 +13,37 @@ public class ExpressionEngineTest {
         eq("(2+3)*4", "20");
         eq("-5+8", "3");
         eq("2^3", "8");
+        eq("-2^2", "-4");
+        eq("2^-2", "0.25");
+        eq("2^3^2", "512");
+    }
+    @Test public void implicitMultiplication() {
+        eq("3(4+1)", "15");
+        eq("2pi", "6.283185307179586476925287");
+        eq("2(3)(4)", "24");
     }
     @Test public void functionsAndConstants() {
         eq("sqrt(81)", "9");
+        eq("√81", "9");
         eq("abs(-7)", "7");
         eq("log(100)", "2");
         eq("sin(0)", "0");
     }
+    @Test public void localizedDigits() {
+        eq("۱۲+٣", "15");
+    }
+    @Test public void degreeMode() {
+        ExpressionEngine degrees = new ExpressionEngine(ExpressionEngine.AngleUnit.DEG);
+        assertEquals("1", degrees.evaluate("sin(90)").toPlainString());
+        assertEquals("90", degrees.evaluate("asin(1)").toPlainString());
+    }
     @Test public void factorialAndRemainder() {
         eq("5!", "120");
         eq("17%5", "2");
+    }
+    @Test public void integerPowersKeepDecimalPrecision() {
+        eq("1.2^3", "1.728");
+        eq("2^-3", "0.125");
     }
     @Test(expected = CalculatorException.class)
     public void divisionByZeroIsRejected() { engine.evaluate("8/0"); }
