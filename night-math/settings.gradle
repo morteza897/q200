@@ -1,0 +1,3 @@
+rootProject.name = 'night-math'
+include ':calculator-engine'
+project(':calculator-engine').projectDir = file('calculator-engine')
