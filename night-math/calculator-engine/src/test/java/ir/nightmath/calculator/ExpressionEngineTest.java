@@ -19,7 +19,7 @@ public class ExpressionEngineTest {
     }
     @Test public void implicitMultiplication() {
         eq("3(4+1)", "15");
-        eq("2pi", "6.283185307179586476925287");
+        eq("2pi", "6.283185307179586476925286766559006");
         eq("2(3)(4)", "24");
     }
     @Test public void functionsAndConstants() {
