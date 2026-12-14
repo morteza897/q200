@@ -6,18 +6,29 @@ import java.math.RoundingMode;
 import java.util.Locale;
 
 /**
- * Shared expression evaluator for all NIGHT MATH grade apps.
- * Grammar: expressions, unary signs, + - * / %, ^, parentheses,
- * constants pi/e, and common one-argument functions.
- * Trigonometric functions use radians. This engine intentionally returns
- * only the final value; educational solution steps belong to another layer.
+ * Shared offline expression evaluator used by every NIGHT MATH grade app.
+ * Supports arithmetic, implicit multiplication, powers, factorials,
+ * constants, common functions and RAD/DEG angle modes.
+ * This layer returns only the final numeric answer; worked solutions are separate.
  */
 public final class ExpressionEngine {
-    public static final MathContext MC = new MathContext(24, RoundingMode.HALF_EVEN);
+    public static final MathContext MC = new MathContext(34, RoundingMode.HALF_EVEN);
     private static final BigDecimal ZERO = BigDecimal.ZERO;
     private static final BigDecimal ONE = BigDecimal.ONE;
+    private static final BigDecimal PI = new BigDecimal("3.141592653589793238462643383279503");
+    private static final BigDecimal TWO = BigDecimal.valueOf(2);
+    public enum AngleUnit { RAD, DEG }
+
+    private final AngleUnit angleUnit;
     private String input;
     private int pos;
+
+    public ExpressionEngine() { this(AngleUnit.RAD); }
+    public ExpressionEngine(AngleUnit angleUnit) {
+        if (angleUnit == null) throw new IllegalArgumentException("angleUnit");
+        this.angleUnit = angleUnit;
+    }
+    public AngleUnit getAngleUnit() { return angleUnit; }
 
     public CalculationResult evaluate(String expression) {
         if (expression == null || expression.trim().isEmpty())
@@ -31,8 +42,20 @@ public final class ExpressionEngine {
     }
 
     private String normalize(String s) {
-        return s.replace('×', '*').replace('÷', '/').replace('−', '-')
-                .replace('π', 'p').replace('٪', '%').replace(',', '.');
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= '۰' && c <= '۹') c = (char) ('0' + c - '۰');
+            else if (c >= '٠' && c <= '٩') c = (char) ('0' + c - '٠');
+            if (c == '٫' || c == '،' || c == ',') c = '.';
+            if (c == '×' || c == '·') c = '*';
+            if (c == '÷') c = '/';
+            if (c == '−') c = '-';
+            if (c == 'π') { out.append("pi"); continue; }
+            if (c == '٪') c = '%';
+            out.append(c);
+        }
+        return out.toString();
     }
 
     private BigDecimal parseExpression() {
@@ -58,6 +81,9 @@ public final class ExpressionEngine {
                 BigDecimal d = parseUnary();
                 if (d.compareTo(ZERO) == 0) fail("باقی‌مانده بر صفر تعریف نشده است");
                 v = v.remainder(d, MC);
+            } else if (startsPrimary()) {
+                // Standard calculator convention: 2pi, 3(4+1), and 2sin(30).
+                v = v.multiply(parseUnary(), MC);
             } else return v;
         }
     }
@@ -74,6 +100,16 @@ public final class ExpressionEngine {
         skipSpaces();
         if (take('^')) {
             BigDecimal exponent = parseUnary();
+            try {
+                int n = exponent.intValueExact();
+                if (Math.abs((long) n) <= 10000) {
+                    if (n >= 0) return base.pow(n, MC);
+                    if (base.compareTo(ZERO) == 0) fail("صفر به توان منفی تعریف نشده است");
+                    return ONE.divide(base.pow(-n, MC), MC);
+                }
+            } catch (ArithmeticException ignored) {
+                // Non-integer powers use the real-number approximation below.
+            }
             double result = Math.pow(base.doubleValue(), exponent.doubleValue());
             if (Double.isNaN(result) || Double.isInfinite(result))
                 fail("توان در اعداد حقیقی تعریف نشده یا خارج از محدوده است");
@@ -92,7 +128,7 @@ public final class ExpressionEngine {
                 catch (ArithmeticException ex) { fail("فاکتوریل فقط برای عدد صحیح نامنفی تعریف شده است"); return ZERO; }
                 if (n < 0 || n > 500) fail("فاکتوریل باید بین 0 و 500 باشد");
                 BigDecimal f = ONE;
-                for (int i = 2; i <= n; i++) f = f.multiply(BigDecimal.valueOf(i), MC);
+                for (int i = 2; i <= n; i++) f = f.multiply(BigDecimal.valueOf(i));
                 v = f;
             } else return v;
         }
@@ -100,6 +136,11 @@ public final class ExpressionEngine {
 
     private BigDecimal parsePrimary() {
         skipSpaces();
+        if (take('√')) {
+            BigDecimal radicand = parseUnary();
+            if (radicand.compareTo(ZERO) < 0) fail("جذر عدد منفی در حالت حقیقی تعریف نشده است");
+            return BigDecimal.valueOf(Math.sqrt(radicand.doubleValue()));
+        }
         if (take('(')) {
             BigDecimal v = parseExpression();
             skipSpaces();
@@ -109,11 +150,10 @@ public final class ExpressionEngine {
         if (pos < input.length() && (Character.isDigit(input.charAt(pos)) || input.charAt(pos) == '.'))
             return parseNumber();
 
-        String name = parseName();
+        String name = parseName().toLowerCase(Locale.ROOT);
         if (name.length() == 0) { fail("عدد، تابع یا پرانتز مورد انتظار بود"); return ZERO; }
-        name = name.toLowerCase(Locale.ROOT);
-        if (name.equals("pi") || name.equals("p")) return BigDecimal.valueOf(Math.PI);
-        if (name.equals("e")) return BigDecimal.valueOf(Math.E);
+        if (name.equals("pi") || name.equals("p")) return PI;
+        if (name.equals("e")) return new BigDecimal("2.718281828459045235360287471352662");
 
         skipSpaces();
         if (!take('(')) fail("بعد از نام تابع باید پرانتز باز بیاید");
@@ -121,19 +161,20 @@ public final class ExpressionEngine {
         skipSpaces();
         if (!take(')')) fail("پرانتز تابع بسته نشده است");
         double d = x.doubleValue();
+        double angle = angleUnit == AngleUnit.DEG ? Math.toRadians(d) : d;
         double r;
         switch (name) {
-            case "sqrt": case "√":
+            case "sqrt":
                 if (d < 0) fail("جذر عدد منفی در حالت حقیقی تعریف نشده است");
-                r = Math.sqrt(d); break;
-            case "sin": r = Math.sin(d); break;
-            case "cos": r = Math.cos(d); break;
+                return BigDecimal.valueOf(Math.sqrt(d));
+            case "sin": r = Math.sin(angle); break;
+            case "cos": r = Math.cos(angle); break;
             case "tan":
-                if (Math.abs(Math.cos(d)) < 1e-14) fail("تانژانت در این مقدار تعریف نشده است");
-                r = Math.tan(d); break;
-            case "asin": r = Math.asin(d); break;
-            case "acos": r = Math.acos(d); break;
-            case "atan": r = Math.atan(d); break;
+                if (Math.abs(Math.cos(angle)) < 1e-14) fail("تانژانت در این مقدار تعریف نشده است");
+                r = Math.tan(angle); break;
+            case "asin": r = Math.asin(d); return angleResult(r);
+            case "acos": r = Math.acos(d); return angleResult(r);
+            case "atan": r = Math.atan(d); return angleResult(r);
             case "ln":
                 if (d <= 0) fail("لگاریتم طبیعی فقط برای ورودی مثبت تعریف شده است");
                 r = Math.log(d); break;
@@ -149,6 +190,18 @@ public final class ExpressionEngine {
         }
         if (Double.isNaN(r) || Double.isInfinite(r)) fail("نتیجه خارج از محدوده است");
         return BigDecimal.valueOf(r).round(MC);
+    }
+
+    private BigDecimal angleResult(double radians) {
+        double result = angleUnit == AngleUnit.DEG ? Math.toDegrees(radians) : radians;
+        return BigDecimal.valueOf(result).round(MC);
+    }
+
+    private boolean startsPrimary() {
+        skipSpaces();
+        if (pos >= input.length()) return false;
+        char c = input.charAt(pos);
+        return c == '(' || c == '√' || c == '.' || Character.isDigit(c) || Character.isLetter(c);
     }
 
     private BigDecimal parseNumber() {
