@@ -1,4 +1,4 @@
-name: NIGHT MATH Offline Calculator and Android Builds
+name: NIGHT MATH Calculator Engine Tests
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify-and-build:
+  calculator-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,19 +24,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Run calculator regression tests and build all six APK variants
+      - name: Run calculator engine regression tests only
         working-directory: night-math
-        run: gradle :calculator-engine:test :app:assemble
-      - name: Upload all six grade APK variants
-        uses: actions/upload-artifact@v4
-        with:
-          name: night-math-six-apks
-          path: night-math/app/build/outputs/apk/*/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+        run: gradle :calculator-engine:test
