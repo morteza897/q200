@@ -1,6 +1,7 @@
 package ir.nightmath.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -12,20 +13,31 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import ir.nightmath.calculator.CalculationResult;
 import ir.nightmath.calculator.ExpressionEngine;
 
-/** Minimal native offline calculator shell. Final artwork/theme will be applied later. */
+/** Native offline calculator shell with local-only settings and history. */
 public final class MainActivity extends Activity {
     private EditText expression;
     private TextView answer;
     private ExpressionEngine engine;
+    private boolean degrees = false;
+    private Button angleButton;
+    private SharedPreferences localStore;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        engine = new ExpressionEngine(ExpressionEngine.AngleUnit.RAD);
+        localStore = getSharedPreferences("night_math_local", MODE_PRIVATE);
+        degrees = localStore.getBoolean("degrees", false);
+        engine = new ExpressionEngine(degrees
+                ? ExpressionEngine.AngleUnit.DEG : ExpressionEngine.AngleUnit.RAD);
         buildScreen();
     }
+
     private void buildScreen() {
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
@@ -60,6 +72,22 @@ public final class MainActivity extends Activity {
         answer.setPadding(0, dp(18), 0, dp(18));
         root.addView(answer, matchWrap());
 
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        angleButton = new Button(this);
+        updateAngleButton();
+        angleButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleAngleMode(); }
+        });
+        Button history = new Button(this);
+        history.setText("تاریخچه");
+        history.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showHistory(); }
+        });
+        tools.addView(angleButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        tools.addView(history, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        root.addView(tools, matchWrap());
+
         String[][] keys = {
             {"7","8","9","÷"}, {"4","5","6","×"}, {"1","2","3","−"},
             {"0",".","(",")"}, {"+","^","√","!"}, {"π","sin(","cos(","tan("},
@@ -91,6 +119,16 @@ public final class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
         setContentView(scroll);
     }
+
+    private void toggleAngleMode() {
+        degrees = !degrees;
+        engine = new ExpressionEngine(degrees
+                ? ExpressionEngine.AngleUnit.DEG : ExpressionEngine.AngleUnit.RAD);
+        localStore.edit().putBoolean("degrees", degrees).apply();
+        updateAngleButton();
+    }
+    private void updateAngleButton() { angleButton.setText(degrees ? "DEG" : "RAD"); }
+
     private void pressKey(String key) {
         if ("پاک".equals(key)) {
             expression.setText("");
@@ -107,14 +145,56 @@ public final class MainActivity extends Activity {
         expression.getText().replace(Math.min(start,end), Math.max(start,end), key);
         expression.setSelection(Math.min(expression.getText().length(), Math.max(start,end) + key.length()));
     }
+
     private void calculate() {
+        String entered = expression.getText().toString().trim();
         try {
-            CalculationResult result = engine.evaluate(expression.getText().toString());
+            CalculationResult result = engine.evaluate(entered);
             answer.setText(result.toPlainString());
+            saveHistory(entered, result.toPlainString());
         } catch (RuntimeException error) {
             Toast.makeText(this, error.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
+
+    private void saveHistory(String entered, String result) {
+        try {
+            JSONArray old = new JSONArray(localStore.getString("history", "[]"));
+            JSONArray next = new JSONArray();
+            JSONObject item = new JSONObject();
+            item.put("expression", entered);
+            item.put("result", result);
+            next.put(item);
+            for (int i=0; i<old.length() && i<29; i++) next.put(old.getJSONObject(i));
+            localStore.edit().putString("history", next.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    private void showHistory() {
+        try {
+            JSONArray items = new JSONArray(localStore.getString("history", "[]"));
+            if (items.length()==0) {
+                new AlertDialog.Builder(this).setMessage("هنوز محاسبه‌ای ذخیره نشده است")
+                        .setPositiveButton("باشه", null).show();
+                return;
+            }
+            StringBuilder text = new StringBuilder();
+            for(int i=0;i<items.length();i++) {
+                JSONObject item=items.getJSONObject(i);
+                text.append(item.optString("expression")).append(" = ")
+                        .append(item.optString("result")).append("\n");
+            }
+            new AlertDialog.Builder(this).setTitle("تاریخچه محاسبات")
+                    .setMessage(text.toString())
+                    .setPositiveButton("باشه", null)
+                    .setNegativeButton("پاک کردن تاریخچه", (dialog,which) -> {
+                        localStore.edit().remove("history").apply();
+                    }).show();
+        } catch (Exception error) {
+            Toast.makeText(this, "خواندن تاریخچه ممکن نشد", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private LinearLayout.LayoutParams matchWrap() {
         return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
