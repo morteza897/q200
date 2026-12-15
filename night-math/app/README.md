@@ -26,4 +26,4 @@ gradle :app:assemble
 The second command builds all six debug APK variants. APKs are generated under `app/build/outputs/apk/`.
 
 ## Current UI status
-The current activity is a functional starter calculator screen with keyboard input, on-screen keys, RAD/DEG selection and locally stored history. It is not the final visual design. The supplied full-screen background image and floating-button design will be applied when the artwork is provided.
+The current activity is a functional starter calculator screen with keyboard input, on-screen keys, RAD/DEG selection, exact fraction mode and locally stored history. It is not the final visual design. The supplied full-screen background image and floating-button design will be applied when the artwork is provided.
