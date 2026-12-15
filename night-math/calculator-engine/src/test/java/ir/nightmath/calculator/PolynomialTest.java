@@ -19,4 +19,10 @@ public class PolynomialTest {
   assertEquals("-2",Polynomial.of(-2, 1, 1).realRoots().get(0).stripTrailingZeros().toPlainString());
   assertEquals("1",Polynomial.of(-2, 1, 1).realRoots().get(1).stripTrailingZeros().toPlainString());
  }
+ @Test public void quadraticIrrationalRootsKeepEnginePrecision() {
+  java.util.List<BigDecimal> roots=Polynomial.of(-2,0,1).realRoots();
+  assertEquals("-1.414213562373095048801688724209698",roots.get(0).toPlainString());
+  assertEquals("1.414213562373095048801688724209698",roots.get(1).toPlainString());
+ }
 }
+
