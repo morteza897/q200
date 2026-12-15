@@ -7,7 +7,7 @@ public class FractionExpressionEngineTest {
   assertEquals("5/6",engine.evaluate("1/2+1/3").toString());
   assertEquals("1/6",engine.evaluate("1/2-1/3").toString());
   assertEquals("1/6",engine.evaluate("1/2*1/3").toString());
-  assertEquals("3/2",engine.evaluate("1/2/1/3").toString());
+  assertEquals("3/2",engine.evaluate("(1/2)/(1/3)").toString());
  }
  @Test public void parenthesesAndPowers() {
   assertEquals("9/4",engine.evaluate("(1+1/2)^2").toString());
