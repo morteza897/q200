@@ -19,6 +19,8 @@ import org.json.JSONObject;
 
 import ir.nightmath.calculator.CalculationResult;
 import ir.nightmath.calculator.ExpressionEngine;
+import ir.nightmath.calculator.FractionExpressionEngine;
+import ir.nightmath.calculator.RationalNumber;
 
 /** Native offline calculator shell with local-only settings and history. */
 public final class MainActivity extends Activity {
@@ -26,13 +28,16 @@ public final class MainActivity extends Activity {
     private TextView answer;
     private ExpressionEngine engine;
     private boolean degrees = false;
+    private boolean exactFractionMode = false;
     private Button angleButton;
+    private Button fractionButton;
     private SharedPreferences localStore;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         localStore = getSharedPreferences("night_math_local", MODE_PRIVATE);
         degrees = localStore.getBoolean("degrees", false);
+        exactFractionMode = localStore.getBoolean("exact_fraction", false);
         engine = new ExpressionEngine(degrees
                 ? ExpressionEngine.AngleUnit.DEG : ExpressionEngine.AngleUnit.RAD);
         buildScreen();
@@ -79,12 +84,18 @@ public final class MainActivity extends Activity {
         angleButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { toggleAngleMode(); }
         });
+        fractionButton = new Button(this);
+        updateFractionButton();
+        fractionButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleFractionMode(); }
+        });
         Button history = new Button(this);
         history.setText("تاریخچه");
         history.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showHistory(); }
         });
         tools.addView(angleButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        tools.addView(fractionButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         tools.addView(history, new LinearLayout.LayoutParams(0, dp(52), 1f));
         root.addView(tools, matchWrap());
 
@@ -128,6 +139,14 @@ public final class MainActivity extends Activity {
         updateAngleButton();
     }
     private void updateAngleButton() { angleButton.setText(degrees ? "DEG" : "RAD"); }
+    private void toggleFractionMode() {
+        exactFractionMode = !exactFractionMode;
+        localStore.edit().putBoolean("exact_fraction", exactFractionMode).apply();
+        updateFractionButton();
+    }
+    private void updateFractionButton() {
+        fractionButton.setText(exactFractionMode ? "کسر دقیق: روشن" : "کسر دقیق");
+    }
 
     private void pressKey(String key) {
         if ("پاک".equals(key)) {
@@ -149,9 +168,15 @@ public final class MainActivity extends Activity {
     private void calculate() {
         String entered = expression.getText().toString().trim();
         try {
-            CalculationResult result = engine.evaluate(entered);
-            answer.setText(result.toPlainString());
-            saveHistory(entered, result.toPlainString());
+            if (exactFractionMode) {
+                RationalNumber result = new FractionExpressionEngine().evaluate(entered);
+                answer.setText(result.toString());
+                saveHistory(entered, result.toString());
+            } else {
+                CalculationResult result = engine.evaluate(entered);
+                answer.setText(result.toPlainString());
+                saveHistory(entered, result.toPlainString());
+            }
         } catch (RuntimeException error) {
             Toast.makeText(this, error.getMessage(), Toast.LENGTH_SHORT).show();
         }
