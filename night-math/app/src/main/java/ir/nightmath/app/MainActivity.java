@@ -17,12 +17,17 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
 import ir.nightmath.calculator.CalculationResult;
 import ir.nightmath.calculator.ExpressionEngine;
 import ir.nightmath.calculator.FractionExpressionEngine;
 import ir.nightmath.calculator.RationalNumber;
 
-/** Native offline calculator shell with local-only settings and history. */
+/** Shared offline scientific calculator shell used by all six grade variants. */
 public final class MainActivity extends Activity {
     private EditText expression;
     private TextView answer;
@@ -32,12 +37,18 @@ public final class MainActivity extends Activity {
     private Button angleButton;
     private Button fractionButton;
     private SharedPreferences localStore;
+    private BigDecimal lastAnswer;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         localStore = getSharedPreferences("night_math_local", MODE_PRIVATE);
         degrees = localStore.getBoolean("degrees", false);
         exactFractionMode = localStore.getBoolean("exact_fraction", false);
+        String savedAnswer = localStore.getString("last_answer", null);
+        if (savedAnswer != null) {
+            try { lastAnswer = new BigDecimal(savedAnswer); }
+            catch (NumberFormatException ignored) { lastAnswer = null; }
+        }
         engine = new ExpressionEngine(degrees
                 ? ExpressionEngine.AngleUnit.DEG : ExpressionEngine.AngleUnit.RAD);
         buildScreen();
@@ -68,6 +79,7 @@ public final class MainActivity extends Activity {
                 | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         expression.setImeOptions(EditorInfo.IME_ACTION_DONE);
         expression.setHint("عبارت ریاضی را وارد کن");
+        expression.setTextDirection(View.TEXT_DIRECTION_LTR);
         root.addView(expression, matchWrap());
 
         answer = new TextView(this);
@@ -81,28 +93,29 @@ public final class MainActivity extends Activity {
         tools.setOrientation(LinearLayout.HORIZONTAL);
         angleButton = new Button(this);
         updateAngleButton();
-        angleButton.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { toggleAngleMode(); }
-        });
+        angleButton.setOnClickListener(v -> toggleAngleMode());
         fractionButton = new Button(this);
         updateFractionButton();
-        fractionButton.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { toggleFractionMode(); }
-        });
+        fractionButton.setOnClickListener(v -> toggleFractionMode());
         Button history = new Button(this);
         history.setText("تاریخچه");
-        history.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showHistory(); }
-        });
+        history.setOnClickListener(v -> showHistory());
         tools.addView(angleButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         tools.addView(fractionButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         tools.addView(history, new LinearLayout.LayoutParams(0, dp(52), 1f));
         root.addView(tools, matchWrap());
 
         String[][] keys = {
-            {"7","8","9","÷"}, {"4","5","6","×"}, {"1","2","3","−"},
-            {"0",".","(",")"}, {"+","^","√","!"}, {"π","sin(","cos(","tan("},
-            {"ln(","log(","⌫","پاک"}
+            {"7","8","9","÷"},
+            {"4","5","6","×"},
+            {"1","2","3","−"},
+            {"0",".","(",")"},
+            {"+","−","^","!"},
+            {"π","e","Ans","√("},
+            {"sin(","cos(","tan(","ln("},
+            {"asin(","acos(","atan(","log("},
+            {"abs(","floor(","ceil(","round("},
+            {"exp(","sqrt(","⌫","پاک"}
         };
         for (String[] row : keys) {
             LinearLayout line = new LinearLayout(this);
@@ -110,22 +123,18 @@ public final class MainActivity extends Activity {
             for (final String key : row) {
                 Button b = new Button(this);
                 b.setText(key);
-                b.setTextSize(16);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(54), 1f);
+                b.setTextSize(15);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
                 lp.setMargins(dp(2), dp(2), dp(2), dp(2));
                 line.addView(b, lp);
-                b.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { pressKey(key); }
-                });
+                b.setOnClickListener(v -> pressKey(key));
             }
             root.addView(line, matchWrap());
         }
         Button equals = new Button(this);
         equals.setText("=");
         equals.setTextSize(24);
-        equals.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { calculate(); }
-        });
+        equals.setOnClickListener(v -> calculate());
         root.addView(equals, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
         setContentView(scroll);
@@ -154,6 +163,14 @@ public final class MainActivity extends Activity {
             answer.setText("پاسخ");
             return;
         }
+        if ("Ans".equals(key) && lastAnswer == null) {
+            Toast.makeText(this, "هنوز پاسخی برای استفاده وجود ندارد", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if ("Ans".equals(key) && exactFractionMode) {
+            Toast.makeText(this, "حافظه پاسخ در حالت کسر دقیق در دسترس نیست", Toast.LENGTH_SHORT).show();
+            return;
+        }
         int start = Math.max(expression.getSelectionStart(), 0);
         int end = Math.max(expression.getSelectionEnd(), 0);
         if ("⌫".equals(key)) {
@@ -171,10 +188,16 @@ public final class MainActivity extends Activity {
             if (exactFractionMode) {
                 RationalNumber result = new FractionExpressionEngine().evaluate(entered);
                 answer.setText(result.toString());
+                lastAnswer = result.toBigDecimal(ExpressionEngine.MC);
+                localStore.edit().putString("last_answer", lastAnswer.toPlainString()).apply();
                 saveHistory(entered, result.toString());
             } else {
-                CalculationResult result = engine.evaluate(entered);
+                Map<String, BigDecimal> variables = new HashMap<>();
+                if (lastAnswer != null) variables.put("ans", lastAnswer);
+                CalculationResult result = engine.evaluate(entered, variables);
                 answer.setText(result.toPlainString());
+                lastAnswer = result.getValue();
+                localStore.edit().putString("last_answer", lastAnswer.toPlainString()).apply();
                 saveHistory(entered, result.toPlainString());
             }
         } catch (RuntimeException error) {
