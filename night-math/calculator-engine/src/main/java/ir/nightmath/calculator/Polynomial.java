@@ -10,13 +10,12 @@ public final class Polynomial {
     private final BigDecimal[] coefficients;
     public Polynomial(BigDecimal... values) {
         if(values==null || values.length==0) throw new IllegalArgumentException("حداقل یک ضریب لازم است");
+        for(BigDecimal value:values)
+            if(value==null) throw new IllegalArgumentException("ضریب نمی‌تواند تهی باشد");
         int last=values.length-1;
         while(last>0 && values[last].compareTo(BigDecimal.ZERO)==0) last--;
         coefficients=new BigDecimal[last+1];
-        for(int i=0;i<=last;i++) {
-            if(values[i]==null) throw new IllegalArgumentException("ضریب نمی‌تواند تهی باشد");
-            coefficients[i]=values[i];
-        }
+        for(int i=0;i<=last;i++) coefficients[i]=values[i];
     }
     public static Polynomial of(long... values) {
         BigDecimal[] c=new BigDecimal[values.length];
