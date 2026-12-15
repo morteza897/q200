@@ -21,6 +21,17 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
+
+import ir.nightmath.calculator.EquationSolver;
+import ir.nightmath.calculator.InequalitySolver;
+import ir.nightmath.calculator.Matrix;
+import ir.nightmath.calculator.Polynomial;
+import ir.nightmath.calculator.Statistics;
+import ir.nightmath.calculator.GraphSampler;
+import ir.nightmath.calculator.NumericalCalculus;
+import ir.nightmath.calculator.NumericalRootSolver;
 
 import ir.nightmath.calculator.CalculationResult;
 import ir.nightmath.calculator.ExpressionEngine;
@@ -104,6 +115,10 @@ public final class MainActivity extends Activity {
         tools.addView(fractionButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         tools.addView(history, new LinearLayout.LayoutParams(0, dp(52), 1f));
         root.addView(tools, matchWrap());
+        Button advanced = new Button(this);
+        advanced.setText("ابزارهای پیشرفته: معادله، نامعادله، ماتریس، آمار، مشتق و انتگرال");
+        advanced.setOnClickListener(v -> showAdvancedTools());
+        root.addView(advanced, matchWrap());
 
         String[][] keys = {
             {"7","8","9","÷"},
@@ -241,6 +256,170 @@ public final class MainActivity extends Activity {
         } catch (Exception error) {
             Toast.makeText(this, "خواندن تاریخچه ممکن نشد", Toast.LENGTH_SHORT).show();
         }
+    }
+
+
+    private interface InputAction { void run(String[] values); }
+
+    private void showAdvancedTools() {
+        final String[] items = {"حل معادله خطی و درجه‌دو", "حل نامعادله درجه‌دو",
+                "آمار داده‌ها", "عملیات ماتریس", "مشتق، انتگرال و ریشه‌یابی عددی"};
+        new AlertDialog.Builder(this).setTitle("ابزارهای پیشرفته")
+                .setItems(items, (dialog, which) -> {
+                    if (which == 0) equationTool();
+                    else if (which == 1) inequalityTool();
+                    else if (which == 2) statisticsTool();
+                    else if (which == 3) matrixTool();
+                    else calculusTool();
+                }).show();
+    }
+
+    private void askInputs(String title, String[] hints, InputAction action) {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18), dp(8), dp(18), dp(4));
+        EditText[] fields = new EditText[hints.length];
+        for (int i=0;i<hints.length;i++) {
+            EditText field = new EditText(this);
+            field.setSingleLine(true);
+            field.setTextSize(16);
+            field.setHint(hints[i]);
+            field.setTextDirection(View.TEXT_DIRECTION_LTR);
+            field.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                    | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            form.addView(field, matchWrap());
+            fields[i] = field;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(form)
+                .setNegativeButton("انصراف", null)
+                .setPositiveButton("محاسبه", null).create();
+        dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(view -> {
+                    String[] values = new String[fields.length];
+                    for (int i=0;i<fields.length;i++) values[i]=fields[i].getText().toString().trim();
+                    try { action.run(values); dialog.dismiss(); }
+                    catch (RuntimeException error) {
+                        Toast.makeText(this, error.getMessage()==null?"ورودی نامعتبر است":error.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                    }
+                }));
+        dialog.show();
+    }
+
+    private BigDecimal number(String text) {
+        if (text==null || text.trim().isEmpty()) throw new IllegalArgumentException("همه ورودی‌ها را کامل کن");
+        return engine.evaluate(text, Collections.<String,BigDecimal>emptyMap()).getValue();
+    }
+
+    private void showToolResult(String title, String result) {
+        new AlertDialog.Builder(this).setTitle(title).setMessage(result)
+                .setPositiveButton("باشه", null).show();
+    }
+
+    private void equationTool() {
+        askInputs("ضرایب معادله ax² + bx + c = 0",
+                new String[]{"ضریب a (برای خطی صفر وارد کن)", "ضریب b", "ضریب c"}, v -> {
+            List<BigDecimal> roots = EquationSolver.solveQuadratic(number(v[0]),number(v[1]),number(v[2]));
+            showToolResult("جواب معادله", roots.isEmpty()?"ریشهٔ حقیقی ندارد":roots.toString());
+        });
+    }
+
+    private void inequalityTool() {
+        askInputs("نامعادله ax² + bx + c و رابطه",
+                new String[]{"ضریب a", "ضریب b", "ضریب c", "رابطه: < یا <= یا > یا >="}, v -> {
+            Polynomial p = new Polynomial(number(v[2]),number(v[1]),number(v[0]));
+            InequalitySolver.Relation relation;
+            if ("<".equals(v[3])) relation=InequalitySolver.Relation.LT;
+            else if ("<=".equals(v[3]) || "≤".equals(v[3])) relation=InequalitySolver.Relation.LE;
+            else if (">".equals(v[3])) relation=InequalitySolver.Relation.GT;
+            else if (">=".equals(v[3]) || "≥".equals(v[3])) relation=InequalitySolver.Relation.GE;
+            else throw new IllegalArgumentException("رابطه را فقط از میان <، <=، > یا >= انتخاب کن");
+            List<InequalitySolver.Interval> result=InequalitySolver.solve(p,relation);
+            showToolResult("مجموعه جواب",result.isEmpty()?"مجموعه جواب تهی است":result.toString());
+        });
+    }
+
+    private void statisticsTool() {
+        askInputs("آمار توصیفی",new String[]{"اعداد را با ویرگول جدا کن؛ نمونه: 2, 4, 4, 7"},v -> {
+            String[] parts=v[0].split(",");
+            List<BigDecimal> values=new ArrayList<BigDecimal>();
+            for(String part:parts) values.add(number(part.trim()));
+            Statistics stats=new Statistics(values);
+            String result="تعداد: "+stats.count()+"\nمجموع: "+stats.sum().toPlainString()
+                    +"\nمیانگین: "+stats.mean().toPlainString()+"\nمیانه: "+stats.median().toPlainString()
+                    +"\nنما: "+stats.modes()+"\nکمینه: "+stats.min().toPlainString()
+                    +"\nبیشینه: "+stats.max().toPlainString()+"\nدامنه: "+stats.range().toPlainString()
+                    +"\nواریانس جامعه: "+stats.variancePopulation().toPlainString();
+            showToolResult("نتایج آماری",result);
+        });
+    }
+
+    private Matrix parseMatrix(String source) {
+        String[] rows=source.split(";");
+        BigDecimal[][] data=new BigDecimal[rows.length][];
+        for(int r=0;r<rows.length;r++) {
+            String[] cells=rows[r].trim().split(",");
+            data[r]=new BigDecimal[cells.length];
+            for(int c=0;c<cells.length;c++) data[r][c]=number(cells[c].trim());
+        }
+        return new Matrix(data);
+    }
+
+    private String matrixText(Matrix matrix) {
+        StringBuilder out=new StringBuilder();
+        for(int r=0;r<matrix.getRowCount();r++) {
+            if(r>0) out.append("\n");
+            for(int c=0;c<matrix.getColumnCount();c++) {
+                if(c>0) out.append("   ");
+                out.append(matrix.get(r,c).stripTrailingZeros().toPlainString());
+            }
+        }
+        return out.toString();
+    }
+
+    private void matrixTool() {
+        final String[] operations={"جمع A+B","تفریق A−B","ضرب A×B","ترانهاده A","دترمینان A","معکوس A"};
+        new AlertDialog.Builder(this).setTitle("عملیات ماتریس").setItems(operations,(d,which)->{
+            String[] hints=which<=2?new String[]{"ماتریس A؛ سطرها با ; و درایه‌ها با , جدا شوند","ماتریس B؛ مانند 1,2;3,4"}
+                    :new String[]{"ماتریس A؛ مانند 1,2;3,4"};
+            askInputs(operations[which],hints,v->{
+                Matrix a=parseMatrix(v[0]);
+                String result;
+                if(which==0) result=matrixText(a.add(parseMatrix(v[1])));
+                else if(which==1) result=matrixText(a.subtract(parseMatrix(v[1])));
+                else if(which==2) result=matrixText(a.multiply(parseMatrix(v[1])));
+                else if(which==3) result=matrixText(a.transpose());
+                else if(which==4) result=a.determinant().stripTrailingZeros().toPlainString();
+                else result=matrixText(a.inverse());
+                showToolResult(operations[which],result);
+            });
+        }).show();
+    }
+
+    private GraphSampler.Function expressionFunction(final String expressionText) {
+        return x -> {
+            Map<String,BigDecimal> vars=new HashMap<String,BigDecimal>();
+            vars.put("x",BigDecimal.valueOf(x));
+            return engine.evaluate(expressionText,vars).getValue().doubleValue();
+        };
+    }
+
+    private void calculusTool() {
+        final String[] items={"مشتق عددی در یک نقطه","انتگرال معین (سیمپسون)","ریشه‌یابی در یک بازه"};
+        new AlertDialog.Builder(this).setTitle("حسابان عددی").setItems(items,(d,which)->{
+            if(which==0) askInputs("مشتق تابع f(x)",new String[]{"تابع بر حسب x؛ نمونه: x^2+sin(x)","نقطه x","گام h (مثلاً 0.0001)"},v->{
+                double result=NumericalCalculus.derivative(expressionFunction(v[0]),number(v[1]).doubleValue(),number(v[2]).doubleValue());
+                showToolResult("مشتق تقریبی",Double.toString(result));
+            });
+            else if(which==1) askInputs("انتگرال معین",new String[]{"تابع بر حسب x","کران پایین a","کران بالا b"},v->{
+                double result=NumericalCalculus.integrateSimpson(expressionFunction(v[0]),number(v[1]).doubleValue(),number(v[2]).doubleValue(),1000);
+                showToolResult("انتگرال تقریبی",Double.toString(result));
+            });
+            else askInputs("ریشه‌یابی به روش دونیم‌سازی",new String[]{"تابع بر حسب x","ابتدای بازه","انتهای بازه"},v->{
+                double result=NumericalRootSolver.bisection(expressionFunction(v[0]),number(v[1]).doubleValue(),number(v[2]).doubleValue(),1e-10,200);
+                showToolResult("ریشه تقریبی",Double.toString(result));
+            });
+        }).show();
     }
 
     private LinearLayout.LayoutParams matchWrap() {
