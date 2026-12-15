@@ -156,7 +156,7 @@ public final class ExpressionEngine {
         if (take('√')) {
             BigDecimal radicand = parseUnary();
             if (radicand.compareTo(ZERO) < 0) fail("جذر عدد منفی در حالت حقیقی تعریف نشده است");
-            return BigDecimal.valueOf(Math.sqrt(radicand.doubleValue()));
+            return sqrtDecimal(radicand);
         }
         if (take('(')) {
             BigDecimal v = parseExpression();
@@ -185,7 +185,7 @@ public final class ExpressionEngine {
         switch (name) {
             case "sqrt":
                 if (d < 0) fail("جذر عدد منفی در حالت حقیقی تعریف نشده است");
-                return BigDecimal.valueOf(Math.sqrt(d));
+                return sqrtDecimal(x);
             case "sin": r = Math.sin(angle); break;
             case "cos": r = Math.cos(angle); break;
             case "tan":
@@ -209,6 +209,25 @@ public final class ExpressionEngine {
         }
         if (Double.isNaN(r) || Double.isInfinite(r)) fail("نتیجه خارج از محدوده است");
         return BigDecimal.valueOf(r).round(MC);
+    }
+
+    /**
+     * Newton square root using BigDecimal throughout. The double-based Math.sqrt
+     * loses most of the engine precision for large/small values and ordinary inputs.
+     */
+    private BigDecimal sqrtDecimal(BigDecimal value) {
+        if (value.compareTo(ZERO) < 0) fail("جذر عدد منفی در حالت حقیقی تعریف نشده است");
+        if (value.compareTo(ZERO) == 0) return ZERO;
+        int exponent = value.precision() - value.scale() - 1;
+        BigDecimal guess = ONE.scaleByPowerOfTen(Math.floorDiv(exponent, 2));
+        BigDecimal previous;
+        for (int i = 0; i < 200; i++) {
+            previous = guess;
+            guess = guess.add(value.divide(guess, MC), MC).divide(TWO, MC);
+            if (guess.compareTo(previous) == 0) return guess.round(MC);
+        }
+        // The iteration is bounded to protect the calculator from pathological input.
+        return guess.round(MC);
     }
 
     private BigDecimal angleResult(double radians) {
