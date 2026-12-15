@@ -59,6 +59,20 @@ public final class Polynomial {
             out[i+1]=coefficients[i].divide(BigDecimal.valueOf(i+1),ExpressionEngine.MC);
         return new Polynomial(out);
     }
+    private static BigDecimal sqrtDecimal(BigDecimal value) {
+        if (value.signum() < 0) throw new ArithmeticException("جذر منفی");
+        if (value.signum() == 0) return BigDecimal.ZERO;
+        int exponent = value.precision() - value.scale() - 1;
+        BigDecimal guess = BigDecimal.ONE.scaleByPowerOfTen(Math.floorDiv(exponent, 2));
+        for (int i = 0; i < 200; i++) {
+            BigDecimal next = guess.add(value.divide(guess, ExpressionEngine.MC), ExpressionEngine.MC)
+                    .divide(BigDecimal.valueOf(2), ExpressionEngine.MC);
+            if (next.compareTo(guess) == 0) return next;
+            guess = next;
+        }
+        return guess;
+    }
+
     public List<BigDecimal> realRoots() {
         List<BigDecimal> roots=new ArrayList<BigDecimal>();
         if(degree()==0) return roots;
@@ -71,7 +85,7 @@ public final class Polynomial {
             BigDecimal discriminant=b.multiply(b,ExpressionEngine.MC)
                     .subtract(BigDecimal.valueOf(4).multiply(a,ExpressionEngine.MC).multiply(c,ExpressionEngine.MC),ExpressionEngine.MC);
             if(discriminant.signum()<0) return roots;
-            BigDecimal sqrt=BigDecimal.valueOf(Math.sqrt(discriminant.doubleValue()));
+            BigDecimal sqrt=sqrtDecimal(discriminant);
             BigDecimal denominator=BigDecimal.valueOf(2).multiply(a,ExpressionEngine.MC);
             BigDecimal r1=b.negate().subtract(sqrt,ExpressionEngine.MC).divide(denominator,ExpressionEngine.MC);
             BigDecimal r2=b.negate().add(sqrt,ExpressionEngine.MC).divide(denominator,ExpressionEngine.MC);
