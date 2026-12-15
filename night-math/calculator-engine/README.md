@@ -46,3 +46,6 @@ String answer = result.toPlainString();
 - Named-variable evaluation (for example `x^2+2x+1` with a supplied value for `x`) and an adapter that samples expression functions for graphing.
 - Polynomial evaluation, addition/multiplication, symbolic polynomial derivative and antiderivative, and real roots for degree 1–2.
 - Linear/quadratic equation solving and descriptive statistics (mean, median, mode, range, population/sample variance).
+
+- Exact fraction-expression evaluation with rational parentheses, decimal-to-rational conversion, and integer powers (for example `(1/2)/(1/3)` returns `3/2`).
+- Numerical derivative (central differences), definite integral (composite Simpson rule), and bisection root-finding for local functions. Numerical methods are approximations and require valid finite intervals/functions.
