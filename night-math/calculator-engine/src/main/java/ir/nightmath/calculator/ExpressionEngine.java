@@ -4,6 +4,9 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Collections;
 
 /**
  * Shared offline expression evaluator used by every NIGHT MATH grade app.
@@ -22,6 +25,7 @@ public final class ExpressionEngine {
     private final AngleUnit angleUnit;
     private String input;
     private int pos;
+    private Map<String, BigDecimal> variables = Collections.emptyMap();
 
     public ExpressionEngine() { this(AngleUnit.RAD); }
     public ExpressionEngine(AngleUnit angleUnit) {
@@ -31,8 +35,21 @@ public final class ExpressionEngine {
     public AngleUnit getAngleUnit() { return angleUnit; }
 
     public CalculationResult evaluate(String expression) {
+        return evaluate(expression, Collections.<String, BigDecimal>emptyMap());
+    }
+
+    /** Evaluates an expression with named variables, e.g. x^2+2x for x=3. */
+    public CalculationResult evaluate(String expression, Map<String, BigDecimal> values) {
         if (expression == null || expression.trim().isEmpty())
             throw new CalculatorException("عبارت خالی است");
+        if (values == null) throw new IllegalArgumentException("variables");
+        Map<String, BigDecimal> copy = new HashMap<String, BigDecimal>();
+        for (Map.Entry<String, BigDecimal> entry : values.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null)
+                throw new IllegalArgumentException("نام و مقدار متغیر الزامی است");
+            copy.put(entry.getKey().toLowerCase(Locale.ROOT), entry.getValue());
+        }
+        variables = copy;
         input = normalize(expression);
         pos = 0;
         BigDecimal value = parseExpression();
@@ -154,6 +171,8 @@ public final class ExpressionEngine {
         if (name.length() == 0) { fail("عدد، تابع یا پرانتز مورد انتظار بود"); return ZERO; }
         if (name.equals("pi") || name.equals("p")) return PI;
         if (name.equals("e")) return new BigDecimal("2.718281828459045235360287471352662");
+        BigDecimal variable = variables.get(name);
+        if (variable != null) return variable;
 
         skipSpaces();
         if (!take('(')) fail("بعد از نام تابع باید پرانتز باز بیاید");
