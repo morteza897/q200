@@ -42,3 +42,7 @@ String answer = result.toPlainString();
 - عدد مختلط: جمع، تفریق، ضرب، تقسیم، مزدوج، اندازه و نمایش متنی.
 - کسر دقیق: ساده‌سازی و چهار عمل اصلی با BigInteger.
 - برای ماتریس و اعداد مختلط، کلاس‌های محاسباتی مستقل اضافه شده‌اند؛ هنوز رابط ورودی/نمایش آن‌ها به اپ اندروید وصل نشده است.
+
+- Named-variable evaluation (for example `x^2+2x+1` with a supplied value for `x`) and an adapter that samples expression functions for graphing.
+- Polynomial evaluation, addition/multiplication, symbolic polynomial derivative and antiderivative, and real roots for degree 1–2.
+- Linear/quadratic equation solving and descriptive statistics (mean, median, mode, range, population/sample variance).
