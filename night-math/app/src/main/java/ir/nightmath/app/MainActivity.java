@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Typeface;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -24,6 +28,7 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 
+import ir.nightmath.calculator.ComplexNumber;
 import ir.nightmath.calculator.EquationSolver;
 import ir.nightmath.calculator.InequalitySolver;
 import ir.nightmath.calculator.Matrix;
@@ -263,14 +268,16 @@ public final class MainActivity extends Activity {
 
     private void showAdvancedTools() {
         final String[] items = {"حل معادله خطی و درجه‌دو", "حل نامعادله درجه‌دو",
-                "آمار داده‌ها", "عملیات ماتریس", "مشتق، انتگرال و ریشه‌یابی عددی"};
+                "آمار داده‌ها", "عملیات ماتریس", "مشتق، انتگرال و ریشه‌یابی عددی", "رسم نمودار تابع", "محاسبات اعداد مختلط"};
         new AlertDialog.Builder(this).setTitle("ابزارهای پیشرفته")
                 .setItems(items, (dialog, which) -> {
                     if (which == 0) equationTool();
                     else if (which == 1) inequalityTool();
                     else if (which == 2) statisticsTool();
                     else if (which == 3) matrixTool();
-                    else calculusTool();
+                    else if (which == 4) calculusTool();
+                    else if (which == 5) graphTool();
+                    else complexTool();
                 }).show();
     }
 
@@ -420,6 +427,85 @@ public final class MainActivity extends Activity {
                 showToolResult("ریشه تقریبی",Double.toString(result));
             });
         }).show();
+    }
+
+
+    private void complexTool() {
+        final String[] operations={"جمع z₁ + z₂","تفریق z₁ − z₂","ضرب z₁ × z₂","تقسیم z₁ ÷ z₂","مزدوج z₁","قدر مطلق z₁"};
+        new AlertDialog.Builder(this).setTitle("اعداد مختلط").setItems(operations,(d,which)->{
+            askInputs(operations[which],which<4
+                    ?new String[]{"قسمت حقیقی z₁","قسمت موهومی z₁","قسمت حقیقی z₂","قسمت موهومی z₂"}
+                    :new String[]{"قسمت حقیقی z₁","قسمت موهومی z₁"},v->{
+                ComplexNumber a=new ComplexNumber(number(v[0]),number(v[1]));
+                ComplexNumber result;
+                if(which==4) result=a.conjugate();
+                else if(which==5) {
+                    showToolResult("قدر مطلق",a.magnitude().stripTrailingZeros().toPlainString());
+                    return;
+                } else {
+                    ComplexNumber b=new ComplexNumber(number(v[2]),number(v[3]));
+                    if(which==0) result=a.add(b);
+                    else if(which==1) result=a.subtract(b);
+                    else if(which==2) result=a.multiply(b);
+                    else result=a.divide(b);
+                }
+                showToolResult("نتیجه",result.toString());
+            });
+        }).show();
+    }
+
+    private void graphTool() {
+        askInputs("رسم نمودار y = f(x)",new String[]{"تابع بر حسب x؛ نمونه: x^2-4","حد پایین محور x (مثلاً -10)","حد بالای محور x (مثلاً 10)"},v->{
+            double min=number(v[1]).doubleValue(), max=number(v[2]).doubleValue();
+            List<GraphSampler.Point> points=GraphSampler.sample(expressionFunction(v[0]),min,max,501);
+            GraphView chart=new GraphView(points);
+            new AlertDialog.Builder(this).setTitle("نمودار y = "+v[0]).setView(chart)
+                    .setPositiveButton("بستن",null).show();
+        });
+    }
+
+    private final class GraphView extends View {
+        private final List<GraphSampler.Point> points;
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        GraphView(List<GraphSampler.Point> points) {
+            super(MainActivity.this);
+            this.points=points;
+            setBackgroundColor(Color.WHITE);
+            setMinimumHeight(dp(300));
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float left=dp(42), right=getWidth()-dp(14), top=dp(18), bottom=getHeight()-dp(32);
+            if(right<=left || bottom<=top) return;
+            double minX=points.get(0).getX(), maxX=points.get(points.size()-1).getX();
+            double minY=Double.POSITIVE_INFINITY,maxY=Double.NEGATIVE_INFINITY;
+            for(GraphSampler.Point p:points) if(p.isFinite()) {
+                minY=Math.min(minY,p.getY()); maxY=Math.max(maxY,p.getY());
+            }
+            if(!Double.isFinite(minY)||!Double.isFinite(maxY)) return;
+            if(minY==maxY){minY-=1;maxY+=1;}
+            double pad=(maxY-minY)*0.08; minY-=pad; maxY+=pad;
+            paint.setColor(Color.LTGRAY); paint.setStrokeWidth(dp(1));
+            float zeroX=(float)(left+(0-minX)/(maxX-minX)*(right-left));
+            float zeroY=(float)(bottom-(0-minY)/(maxY-minY)*(bottom-top));
+            if(zeroX>=left&&zeroX<=right) canvas.drawLine(zeroX,top,zeroX,bottom,paint);
+            if(zeroY>=top&&zeroY<=bottom) canvas.drawLine(left,zeroY,right,zeroY,paint);
+            paint.setColor(Color.rgb(25,90,170)); paint.setStrokeWidth(dp(2));
+            paint.setStyle(Paint.Style.STROKE);
+            Path path=new Path(); boolean started=false;
+            for(GraphSampler.Point p:points) {
+                if(!p.isFinite()){started=false;continue;}
+                float x=(float)(left+(p.getX()-minX)/(maxX-minX)*(right-left));
+                float y=(float)(bottom-(p.getY()-minY)/(maxY-minY)*(bottom-top));
+                if(!started){path.moveTo(x,y);started=true;}else path.lineTo(x,y);
+            }
+            canvas.drawPath(path,paint);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.DKGRAY); paint.setTextSize(dp(11));
+            canvas.drawText(String.format(java.util.Locale.US,"%.3g",minX),left,bottom+dp(18),paint);
+            canvas.drawText(String.format(java.util.Locale.US,"%.3g",maxX),right-dp(35),bottom+dp(18),paint);
+            canvas.drawText(String.format(java.util.Locale.US,"%.3g",maxY),dp(3),top+dp(8),paint);
+            canvas.drawText(String.format(java.util.Locale.US,"%.3g",minY),dp(3),bottom,paint);
+        }
     }
 
     private LinearLayout.LayoutParams matchWrap() {
