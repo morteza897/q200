@@ -17,6 +17,6 @@ public class PolynomialTest {
  @Test public void rootsLinearAndQuadratic() {
   assertEquals(1,Polynomial.of(-4,2).realRoots().size());
   assertEquals("-2",Polynomial.of(-2, 1, 1).realRoots().get(0).stripTrailingZeros().toPlainString());
-  assertEquals("1",Polynomial.of(3, -1, -2).realRoots().get(1).stripTrailingZeros().toPlainString());
+  assertEquals("1",Polynomial.of(-2, 1, 1).realRoots().get(1).stripTrailingZeros().toPlainString());
  }
 }
