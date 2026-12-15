@@ -29,6 +29,11 @@ public class ExpressionEngineTest {
         eq("log(100)", "2");
         eq("sin(0)", "0");
     }
+    @Test public void squareRootRetainsBigDecimalPrecision() {
+        eq("sqrt(2)", "1.414213562373095048801688724209698");
+        eq("√100000000000000000000000000000000000000", "10000000000000000000");
+        eq("sqrt(0.0000000000000000000000000000000000000004)", "0.00000000000000000002");
+    }
     @Test public void localizedDigits() {
         eq("۱۲+٣", "15");
     }
