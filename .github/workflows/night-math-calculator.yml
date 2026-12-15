@@ -33,3 +33,10 @@ jobs:
       - name: Run calculator regression tests and build all six APK variants
         working-directory: night-math
         run: gradle :calculator-engine:test :app:assemble
+      - name: Upload all six grade APK variants
+        uses: actions/upload-artifact@v4
+        with:
+          name: night-math-six-apks
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
