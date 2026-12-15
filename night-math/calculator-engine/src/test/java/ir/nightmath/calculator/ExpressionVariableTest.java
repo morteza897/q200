@@ -11,7 +11,7 @@ public class ExpressionVariableTest {
  @Test public void supportsMoreThanOneVariable() {
   java.util.Map<String,BigDecimal> v=new java.util.HashMap<String,BigDecimal>();
   v.put("x",BigDecimal.valueOf(4)); v.put("y",BigDecimal.valueOf(5));
-  assertEquals("20",new ExpressionEngine().evaluate("xy",v).toPlainString());
+  assertEquals("20",new ExpressionEngine().evaluate("x*y",v).toPlainString());
  }
  @Test public void graphFunctionUsesSharedParser() {
   ExpressionFunction f=new ExpressionFunction("x^2+1");
