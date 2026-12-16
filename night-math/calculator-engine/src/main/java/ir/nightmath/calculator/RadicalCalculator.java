@@ -17,7 +17,7 @@ public final class RadicalCalculator {
         }
         if (value.signum() == 0) return BigDecimal.ZERO;
         int decimalExponent = value.precision() - value.scale() - 1;
-        BigDecimal guess = BigDecimal.ONE.scaleByPowerOfTen(Math.floorDiv(decimalExponent, degree));
+        BigDecimal guess = BigDecimal.ONE.scaleByPowerOfTen((decimalExponent / degree));
         BigDecimal n = BigDecimal.valueOf(degree);
         BigDecimal nMinusOne = BigDecimal.valueOf(degree - 1L);
         for (int i = 0; i < context.getPrecision() * 4 + 32; i++) {
