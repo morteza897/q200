@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Typeface;
+import android.graphics.Color;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.content.res.ColorStateList;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -49,6 +53,8 @@ public final class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(28), dp(18), dp(18));
         root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setBackgroundColor(Color.rgb(12, 12, 18));
+        scroll.setBackgroundColor(Color.rgb(12, 12, 18));
         scroll.addView(root);
 
         TextView heading = new TextView(this);
@@ -56,12 +62,17 @@ public final class MainActivity extends Activity {
         heading.setTextSize(25);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         heading.setGravity(Gravity.CENTER);
+        heading.setTextColor(Color.rgb(205, 170, 255));
         root.addView(heading, matchWrap());
 
         expression = new EditText(this);
         expression.setSingleLine(false);
         expression.setMinLines(2);
         expression.setTextSize(22);
+        expression.setTextColor(Color.WHITE);
+        expression.setHintTextColor(Color.rgb(145, 139, 158));
+        expression.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(145, 90, 210)));
+        expression.setPadding(dp(12), dp(10), dp(12), dp(10));
         expression.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
         expression.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -73,8 +84,10 @@ public final class MainActivity extends Activity {
         answer = new TextView(this);
         answer.setText("پاسخ");
         answer.setTextSize(26);
+        answer.setTextColor(Color.rgb(220, 190, 255));
+        answer.setBackgroundColor(Color.rgb(31, 23, 43));
         answer.setGravity(Gravity.CENTER);
-        answer.setPadding(0, dp(18), 0, dp(18));
+        answer.setPadding(dp(8), dp(18), dp(8), dp(18));
         root.addView(answer, matchWrap());
 
         LinearLayout tools = new LinearLayout(this);
@@ -91,16 +104,36 @@ public final class MainActivity extends Activity {
         });
         Button history = new Button(this);
         history.setText("تاریخچه");
+        styleButton(history, false);
+        Button copyAnswer = new Button(this);
+        copyAnswer.setText("کپی پاسخ");
+        styleButton(copyAnswer, true);
+        copyAnswer.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String value = answer.getText().toString();
+                if ("پاسخ".equals(value)) {
+                    Toast.makeText(MainActivity.this, "هنوز پاسخی برای کپی وجود ندارد", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("NIGHT MATH answer", value));
+                Toast.makeText(MainActivity.this, "پاسخ کپی شد", Toast.LENGTH_SHORT).show();
+            }
+        });
         history.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showHistory(); }
         });
+        styleButton(angleButton, false);
+        styleButton(fractionButton, false);
         tools.addView(angleButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         tools.addView(fractionButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         tools.addView(history, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        tools.addView(copyAnswer, new LinearLayout.LayoutParams(0, dp(52), 1f));
         root.addView(tools, matchWrap());
 
         Button advanced = new Button(this);
         advanced.setText("ابزارهای پیشرفته ریاضی");
+        styleButton(advanced, true);
         advanced.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showAdvancedTools(); }
         });
@@ -120,6 +153,7 @@ public final class MainActivity extends Activity {
                 Button b = new Button(this);
                 b.setText(key);
                 b.setTextSize(16);
+                styleButton(b, "پاک".equals(key));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(54), 1f);
                 lp.setMargins(dp(2), dp(2), dp(2), dp(2));
                 line.addView(b, lp);
@@ -132,6 +166,7 @@ public final class MainActivity extends Activity {
         Button equals = new Button(this);
         equals.setText("=");
         equals.setTextSize(24);
+        styleButton(equals, true);
         equals.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { calculate(); }
         });
@@ -490,6 +525,13 @@ public final class MainActivity extends Activity {
             if(r+1<matrix.getRowCount()) out.append("\n");
         }
         return out.toString();
+    }
+
+    private void styleButton(Button button, boolean accent) {
+        button.setTextColor(Color.rgb(242, 234, 255));
+        button.setAllCaps(false);
+        button.setBackgroundTintList(ColorStateList.valueOf(
+                accent ? Color.rgb(102, 55, 150) : Color.rgb(43, 34, 57)));
     }
 
     private LinearLayout.LayoutParams matchWrap() {
