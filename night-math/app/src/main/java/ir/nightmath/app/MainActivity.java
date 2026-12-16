@@ -960,6 +960,9 @@ public final class MainActivity extends Activity {
             double anchorY=maxY-fy*(maxY-minY);
             double nextMinX=anchorX-(anchorX-minX)/factor;
             double nextMaxX=anchorX+(maxX-anchorX)/factor;
+            double xWidth=Math.min(nextMaxX-nextMinX,initialMaxX-initialMinX);
+            if (nextMinX<initialMinX) { nextMinX=initialMinX; nextMaxX=nextMinX+xWidth; }
+            if (nextMaxX>initialMaxX) { nextMaxX=initialMaxX; nextMinX=nextMaxX-xWidth; }
             double nextMinY=anchorY-(anchorY-minY)/factor;
             double nextMaxY=anchorY+(maxY-anchorY)/factor;
             if (Double.isFinite(nextMinX)&&Double.isFinite(nextMaxX)
@@ -991,6 +994,8 @@ public final class MainActivity extends Activity {
                             double xShift=dx/Math.max(1f,plotRight()-plotLeft())*(maxX-minX);
                             double yShift=dy/Math.max(1f,plotBottom()-plotTop())*(maxY-minY);
                             minX-=xShift; maxX-=xShift;
+                            if (minX<initialMinX) { maxX+=initialMinX-minX; minX=initialMinX; }
+                            if (maxX>initialMaxX) { minX-=maxX-initialMaxX; maxX=initialMaxX; }
                             minY+=yShift; maxY+=yShift;
                             invalidate();
                         }
@@ -1011,10 +1016,18 @@ public final class MainActivity extends Activity {
             if (x<plotLeft() || x>plotRight() || y<plotTop() || y>plotBottom()) return;
             double fx=(x-plotLeft())/(plotRight()-plotLeft());
             double fy=(y-plotTop())/(plotBottom()-plotTop());
-            selectedX=minX+fx*(maxX-minX);
-            selectedY=maxY-fy*(maxY-minY);
+            double targetX=minX+fx*(maxX-minX);
+            GraphSampler.Point nearest=null;
+            double distance=Double.POSITIVE_INFINITY;
+            for (GraphSampler.Point point : points) if (point.isFinite()) {
+                double candidate=Math.abs(point.getX()-targetX);
+                if (candidate<distance) { distance=candidate; nearest=point; }
+            }
+            if (nearest==null) return;
+            selectedX=nearest.getX();
+            selectedY=nearest.getY();
             coordinateListener.onCoordinate(String.format(java.util.Locale.US,
-                    "مختصات نقطه انتخابی:  x = %.6g     y = %.6g",selectedX,selectedY));
+                    "نقطهٔ روی تابع:  x = %.6g     f(x) = %.6g",selectedX,selectedY));
             invalidate();
         }
 
