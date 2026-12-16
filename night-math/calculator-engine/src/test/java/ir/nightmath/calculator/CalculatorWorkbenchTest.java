@@ -151,7 +151,7 @@ public class CalculatorWorkbenchTest {
         assertEquals(0, CalculatorWorkbench.cuboidVolume(new BigDecimal("2"),
                 new BigDecimal("3"), new BigDecimal("4")).compareTo(new BigDecimal("24")));
         assertEquals(0, CalculatorWorkbench.cylinderVolume(new BigDecimal("2"),
-                new BigDecimal("3")).compareTo(new BigDecimal("37.69911184307751886155172059935404")));
+                new BigDecimal("3")).compareTo(new BigDecimal("37.69911184307751886155172059935403")));
         assertEquals(0, CalculatorWorkbench.regularPolygonInteriorAngleSum(5)
                 .compareTo(new BigDecimal("540")));
     }
