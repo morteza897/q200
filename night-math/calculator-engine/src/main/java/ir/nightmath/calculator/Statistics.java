@@ -53,6 +53,44 @@ public final class Statistics {
         }
         return total.divide(BigDecimal.valueOf(count()-1),ExpressionEngine.MC);
     }
+    public BigDecimal standardDeviationPopulation() {
+        return sqrt(variancePopulation());
+    }
+    public BigDecimal standardDeviationSample() {
+        return sqrt(varianceSample());
+    }
+    public BigDecimal firstQuartile() {
+        return quartile(true);
+    }
+    public BigDecimal thirdQuartile() {
+        return quartile(false);
+    }
+    private BigDecimal quartile(boolean lowerHalf) {
+        if (count() < 2) throw new IllegalStateException("چارک‌ها حداقل به دو داده نیاز دارند");
+        List<BigDecimal> sorted = new ArrayList<BigDecimal>(data);
+        Collections.sort(sorted);
+        int middle = sorted.size() / 2;
+        List<BigDecimal> half = lowerHalf
+                ? sorted.subList(0, middle)
+                : sorted.subList((sorted.size() + 1) / 2, sorted.size());
+        int n = half.size();
+        if (n == 0) throw new IllegalStateException("محاسبه چارک ممکن نیست");
+        if (n % 2 == 1) return half.get(n / 2);
+        return half.get(n / 2 - 1).add(half.get(n / 2), ExpressionEngine.MC)
+                .divide(BigDecimal.valueOf(2), ExpressionEngine.MC);
+    }
+    private BigDecimal sqrt(BigDecimal value) {
+        if (value.signum() == 0) return BigDecimal.ZERO;
+        BigDecimal guess = BigDecimal.ONE.scaleByPowerOfTen(
+                Math.floorDiv(value.precision() - value.scale() - 1, 2));
+        for (int i=0;i<200;i++) {
+            BigDecimal next = guess.add(value.divide(guess, ExpressionEngine.MC), ExpressionEngine.MC)
+                    .divide(BigDecimal.valueOf(2), ExpressionEngine.MC);
+            if (next.compareTo(guess) == 0) return next;
+            guess = next;
+        }
+        return guess;
+    }
     public List<BigDecimal> modes(){
         Map<BigDecimal,Integer> frequencies=new LinkedHashMap<BigDecimal,Integer>();
         int maxFrequency=0;
