@@ -35,6 +35,8 @@ public final class ComplexNumber {
         return new ComplexNumber(r,i);
     }
     public ComplexNumber conjugate(){return new ComplexNumber(real,imaginary.negate());}
+    public BigDecimal realPart(){return real;}
+    public BigDecimal imaginaryPart(){return imaginary;}
     public BigDecimal normSquared(){
         return real.multiply(real,ExpressionEngine.MC).add(imaginary.multiply(imaginary,ExpressionEngine.MC),ExpressionEngine.MC);
     }
