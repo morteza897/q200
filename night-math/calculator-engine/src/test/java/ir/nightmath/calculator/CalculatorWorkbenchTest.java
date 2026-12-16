@@ -118,7 +118,7 @@ public class CalculatorWorkbenchTest {
 
     @Test public void scientificFunctionsAndStoredVariablesEvaluate() {
         ExpressionEngine engine = new ExpressionEngine(ExpressionEngine.AngleUnit.DEG);
-        assertEquals("1", engine.evaluate("asin(1)").toPlainString());
+        assertEquals("90", engine.evaluate("asin(1)").toPlainString());
         assertEquals("5", engine.evaluate("abs(-5)").toPlainString());
         assertEquals("8", engine.evaluate("x^2", Collections.singletonMap("x", new BigDecimal("2.8284271247461903")))
                 .getValue().setScale(0, java.math.RoundingMode.HALF_UP).toPlainString());
