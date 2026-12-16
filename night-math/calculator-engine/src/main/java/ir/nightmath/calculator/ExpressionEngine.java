@@ -189,6 +189,16 @@ public final class ExpressionEngine {
 
         skipSpaces();
         if (!take('(')) fail("بعد از نام تابع باید پرانتز باز بیاید");
+        if (name.equals("root") || name.equals("nroot")) {
+            BigDecimal degreeValue = parseExpression();
+            if (!take(';')) fail("درجه و عبارت جذر را با ; جدا کن");
+            BigDecimal radicand = parseExpression();
+            if (!take(')')) fail("پرانتز جذر بسته نشده است");
+            int degree;
+            try { degree = degreeValue.intValueExact(); }
+            catch (ArithmeticException ex) { fail("درجه جذر باید عدد صحیح باشد"); return ZERO; }
+            return RadicalCalculator.nthRoot(radicand, degree, MC);
+        }
         BigDecimal x = parseExpression();
         skipSpaces();
         if (!take(')')) fail("پرانتز تابع بسته نشده است");
