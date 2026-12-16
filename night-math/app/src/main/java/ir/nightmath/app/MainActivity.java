@@ -34,6 +34,7 @@ import ir.nightmath.calculator.EquationSolver;
 import ir.nightmath.calculator.InequalitySolver;
 import ir.nightmath.calculator.Matrix;
 import ir.nightmath.calculator.Polynomial;
+import ir.nightmath.calculator.PolynomialExpressionParser;
 import ir.nightmath.calculator.Statistics;
 import ir.nightmath.calculator.GraphSampler;
 import ir.nightmath.calculator.NumericalCalculus;
@@ -294,8 +295,9 @@ public final class MainActivity extends Activity {
     private interface InputAction { void run(String[] values); }
 
     private void showAdvancedTools() {
-        final String[] items = {"حل معادله خطی و درجه‌دو", "حل نامعادله درجه‌دو",
-                "آمار داده‌ها", "عملیات ماتریس", "مشتق، انتگرال و ریشه‌یابی عددی", "رسم نمودار تابع", "محاسبات اعداد مختلط"};
+        final String[] items = {"حل معادله چندجمله‌ای تا درجه ۱۲", "حل نامعادله درجه‌دو",
+                "آمار داده‌ها", "عملیات ماتریس", "مشتق، انتگرال و ریشه‌یابی عددی", "رسم نمودار تابع", "محاسبات اعداد مختلط",
+                "ساده‌سازی و مشتق/انتگرال نمادین"};
         new AlertDialog.Builder(this).setTitle("ابزارهای پیشرفته")
                 .setItems(items, (dialog, which) -> {
                     if (which == 0) equationTool();
@@ -304,7 +306,8 @@ public final class MainActivity extends Activity {
                     else if (which == 3) matrixTool();
                     else if (which == 4) calculusTool();
                     else if (which == 5) graphTool();
-                    else complexTool();
+                    else if (which == 6) complexTool();
+                    else symbolicTool();
                 }).show();
     }
 
@@ -350,11 +353,36 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("باشه", null).show();
     }
 
+
     private void equationTool() {
-        askInputs("ضرایب معادله ax² + bx + c = 0",
-                new String[]{"ضریب a (برای خطی صفر وارد کن)", "ضریب b", "ضریب c"}, v -> {
-            List<BigDecimal> roots = EquationSolver.solveQuadratic(number(v[0]),number(v[1]),number(v[2]));
-            showToolResult("جواب معادله", roots.isEmpty()?"ریشهٔ حقیقی ندارد":roots.toString());
+        askInputs("حل معادله چندجمله‌ای", new String[]{"معادله را وارد کن؛ نمونه: x^3-6x^2+11x-6=0"}, v -> {
+            Polynomial p = new PolynomialExpressionParser().parseEquation(v[0]);
+            if (p.isZero()) {
+                showToolResult("جواب معادله", "این تساوی برای همهٔ اعداد حقیقی برقرار است.");
+                return;
+            }
+            if (p.degree() == 0) {
+                showToolResult("جواب معادله", "معادله جواب ندارد.");
+                return;
+            }
+            List<BigDecimal> roots = p.realRoots();
+            StringBuilder out = new StringBuilder("درجه: ").append(p.degree()).append("\\n");
+            if (roots.isEmpty()) out.append("ریشهٔ حقیقی ندارد.");
+            else for (int i=0;i<roots.size();i++)
+                out.append("x").append(i+1).append(" = ").append(roots.get(i).stripTrailingZeros().toPlainString()).append("\\n");
+            out.append("\\nتوجه: ریشه‌های درجهٔ ۳ به بالا به‌صورت عددی محاسبه می‌شوند.");
+            showToolResult("جواب‌های حقیقی", out.toString());
+        });
+    }
+
+    private void symbolicTool() {
+        askInputs("جبر نمادین بر حسب x", new String[]{"عبارت چندجمله‌ای؛ نمونه: (x+1)^3-2x"}, v -> {
+            Polynomial p = new PolynomialExpressionParser().parse(v[0]);
+            String result = "ساده‌شده: " + p.toExpression()
+                    + "\\n\\nمشتق: " + p.derivative().toExpression()
+                    + "\\n\\nانتگرال نامعین: " + p.antiderivative(BigDecimal.ZERO).toExpression() + " + C"
+                    + "\\n\\nحداکثر درجهٔ پشتیبانی‌شده: ۱۲";
+            showToolResult("نتیجهٔ نمادین", result);
         });
     }
 
