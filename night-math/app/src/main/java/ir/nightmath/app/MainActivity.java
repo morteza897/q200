@@ -5,6 +5,9 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.content.ClipboardManager;
 import android.content.ClipData;
 import android.content.res.ColorStateList;
@@ -389,19 +392,7 @@ public final class MainActivity extends Activity {
                                 });
                             break;
                         case 6:
-                            promptTool("نمودار تابع", "عبارت;xکمینه;xبیشینه;تعداد نمونه؛ مثال: x^2;-2;2;9",
-                                input -> {
-                                    String[] p=input.split(";");
-                                    if(p.length!=4) throw new IllegalArgumentException("چهار بخش با ; جدا کن");
-                                    List<GraphSampler.Point> points=CalculatorWorkbench.graph(engine,p[0].trim(),
-                                        Double.parseDouble(p[1].trim()),Double.parseDouble(p[2].trim()),
-                                        Integer.parseInt(p[3].trim()));
-                                    StringBuilder out=new StringBuilder("x : y\n");
-                                    for(GraphSampler.Point point:points)
-                                        out.append(point.getX()).append(" : ")
-                                            .append(point.isFinite()?point.getY():"تعریف‌نشده").append("\n");
-                                    return out.toString();
-                                });
+                            promptGraphTool();
                             break;
                         case 7:
                             promptTool("داده‌های آماری", "اعداد را با , جدا کن؛ مثال: 2,4,4,6,8",
@@ -470,6 +461,106 @@ public final class MainActivity extends Activity {
                             break;
                     }
                 }).setNegativeButton("بستن", null).show();
+    }
+
+    private void promptGraphTool() {
+        final EditText field = new EditText(this);
+        field.setSingleLine(false);
+        field.setMinLines(2);
+        field.setTextSize(17);
+        field.setHint("عبارت;xکمینه;xبیشینه;تعداد نمونه؛ مثال: x^2;-2;2;101");
+        new AlertDialog.Builder(this).setTitle("رسم نمودار آفلاین").setView(field)
+                .setPositiveButton("رسم نمودار", (dialog, which) -> {
+                    try {
+                        String[] parts = field.getText().toString().trim().split(";");
+                        if (parts.length != 4)
+                            throw new IllegalArgumentException("چهار بخش را با ; جدا کن");
+                        List<GraphSampler.Point> points = CalculatorWorkbench.graph(engine,
+                                parts[0].trim(), Double.parseDouble(parts[1].trim()),
+                                Double.parseDouble(parts[2].trim()), Integer.parseInt(parts[3].trim()));
+                        new AlertDialog.Builder(this).setTitle("نمودار تابع")
+                                .setView(new FunctionGraphView(points))
+                                .setPositiveButton("بستن", null).show();
+                    } catch (Exception error) {
+                        Toast.makeText(this, error.getMessage()==null?"ورودی نمودار نامعتبر است":error.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                    }
+                }).setNegativeButton("انصراف", null).show();
+    }
+
+    private final class FunctionGraphView extends View {
+        private final List<GraphSampler.Point> points;
+        private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint axisPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint curvePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        FunctionGraphView(List<GraphSampler.Point> points) {
+            super(MainActivity.this);
+            this.points = points;
+            setMinimumHeight(dp(280));
+            gridPaint.setColor(Color.rgb(54, 46, 68));
+            gridPaint.setStrokeWidth(dp(1));
+            axisPaint.setColor(Color.rgb(154, 137, 177));
+            axisPaint.setStrokeWidth(dp(2));
+            curvePaint.setColor(Color.rgb(190, 125, 255));
+            curvePaint.setStrokeWidth(dp(3));
+            curvePaint.setStyle(Paint.Style.STROKE);
+            curvePaint.setStrokeCap(Paint.Cap.ROUND);
+            curvePaint.setStrokeJoin(Paint.Join.ROUND);
+            labelPaint.setColor(Color.rgb(190, 180, 205));
+            labelPaint.setTextSize(dp(11));
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.drawColor(Color.rgb(17, 15, 24));
+            int pad = dp(30);
+            float left = pad, right = getWidth() - pad;
+            float top = pad, bottom = getHeight() - pad;
+            if (right <= left || bottom <= top || points.size() < 2) return;
+            double minX = points.get(0).getX();
+            double maxX = points.get(points.size()-1).getX();
+            double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+            for (GraphSampler.Point point : points) if (point.isFinite()) {
+                minY = Math.min(minY, point.getY());
+                maxY = Math.max(maxY, point.getY());
+            }
+            if (!Double.isFinite(minY) || !Double.isFinite(maxY)) {
+                canvas.drawText("نقطه حقیقی برای نمایش وجود ندارد", left, top + dp(24), labelPaint);
+                return;
+            }
+            if (minY == maxY) { minY -= 1; maxY += 1; }
+            double margin = (maxY - minY) * 0.08;
+            minY -= margin;
+            maxY += margin;
+            for (int i=0;i<=4;i++) {
+                float y = top + (bottom-top)*i/4f;
+                canvas.drawLine(left, y, right, y, gridPaint);
+                double value = maxY - (maxY-minY)*i/4.0;
+                canvas.drawText(String.format(java.util.Locale.US, "%.3g", value), dp(2), y-dp(3), labelPaint);
+                float x = left + (right-left)*i/4f;
+                canvas.drawLine(x, top, x, bottom, gridPaint);
+            }
+            if (minY <= 0 && maxY >= 0) {
+                float y0 = (float)(bottom - (0-minY)/(maxY-minY)*(bottom-top));
+                canvas.drawLine(left, y0, right, y0, axisPaint);
+            }
+            if (minX <= 0 && maxX >= 0) {
+                float x0 = (float)(left + (0-minX)/(maxX-minX)*(right-left));
+                canvas.drawLine(x0, top, x0, bottom, axisPaint);
+            }
+            Path path = new Path();
+            boolean drawing = false;
+            for (GraphSampler.Point point : points) {
+                if (!point.isFinite()) { drawing = false; continue; }
+                float x = (float)(left + (point.getX()-minX)/(maxX-minX)*(right-left));
+                float y = (float)(bottom - (point.getY()-minY)/(maxY-minY)*(bottom-top));
+                if (!drawing) { path.moveTo(x,y); drawing = true; }
+                else path.lineTo(x,y);
+            }
+            canvas.drawPath(path, curvePaint);
+        }
     }
 
     private void promptTool(String title, String hint, final ToolAction action) {
