@@ -16,6 +16,9 @@ import android.widget.Toast;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 import ir.nightmath.calculator.CalculationResult;
 import ir.nightmath.calculator.ExpressionEngine;
@@ -98,6 +101,14 @@ public final class MainActivity extends Activity {
         tools.addView(fractionButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         tools.addView(history, new LinearLayout.LayoutParams(0, dp(52), 1f));
         root.addView(tools, matchWrap());
+
+        Button advanced = new Button(this);
+        advanced.setText("ابزارهای پیشرفته ریاضی");
+        advanced.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showAdvancedTools(); }
+        });
+        root.addView(advanced, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54)));
 
         String[][] keys = {
             {"7","8","9","÷"}, {"4","5","6","×"}, {"1","2","3","−"},
@@ -218,6 +229,189 @@ public final class MainActivity extends Activity {
         } catch (Exception error) {
             Toast.makeText(this, "خواندن تاریخچه ممکن نشد", Toast.LENGTH_SHORT).show();
         }
+    }
+
+
+    private interface ToolAction { String run(String input) throws Exception; }
+
+    private void showAdvancedTools() {
+        final String[] tools = {
+            "حل معادله چندجمله‌ای تا درجه دو",
+            "مشتق و انتگرال نمادین چندجمله‌ای",
+            "حل نامعادله چندجمله‌ای تا درجه دو",
+            "ابزار ماتریس",
+            "ابزار اعداد مختلط",
+            "مشتق و انتگرال عددی",
+            "نمونه‌های نمودار تابع",
+            "آمار توصیفی"
+        };
+        new AlertDialog.Builder(this).setTitle("ابزارهای تخصصی آفلاین")
+                .setItems(tools, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            promptTool("ضرایب معادله", "c,b,a  مثال: -1,0,1",
+                                input -> {
+                                    Polynomial p = parsePolynomial(input);
+                                    return "ریشه‌های حقیقی: " + p.realRoots();
+                                });
+                            break;
+                        case 1:
+                            promptTool("ضرایب چندجمله‌ای", "از درجه صفر به بالا؛ مثال: 2,3,1",
+                                input -> {
+                                    Polynomial p = parsePolynomial(input);
+                                    return "مشتق: " + polynomialText(p.derivative())
+                                        + "\nانتگرال با ثابت صفر: " + polynomialText(p.antiderivative(BigDecimal.ZERO));
+                                });
+                            break;
+                        case 2:
+                            promptTool("نامعادله", "c,b,a;GE یا LE یا GT یا LT",
+                                input -> {
+                                    String[] parts = input.split(";");
+                                    if (parts.length != 2) throw new IllegalArgumentException("قالب: c,b,a;GE");
+                                    Polynomial p = parsePolynomial(parts[0]);
+                                    InequalitySolver.Relation relation = InequalitySolver.Relation.valueOf(parts[1].trim().toUpperCase());
+                                    return "مجموعه جواب: " + InequalitySolver.solve(p, relation);
+                                });
+                            break;
+                        case 3:
+                            promptTool("ماتریس", "سطرها با ; و درایه‌ها با , جدا شوند؛ مثال: 1,2;3,4",
+                                input -> {
+                                    String[] rows = input.split(";");
+                                    BigDecimal[][] values = new BigDecimal[rows.length][];
+                                    for (int r=0;r<rows.length;r++) {
+                                        String[] cells = rows[r].split(",");
+                                        values[r] = new BigDecimal[cells.length];
+                                        for (int c=0;c<cells.length;c++) values[r][c] = new BigDecimal(cells[c].trim());
+                                    }
+                                    Matrix m = new Matrix(values);
+                                    StringBuilder out = new StringBuilder("ترانهاده:\n").append(matrixText(m.transpose()));
+                                    if (m.getRowCount()==m.getColumnCount()) {
+                                        out.append("\nدترمینان: ").append(m.determinant());
+                                        try { out.append("\nوارون:\n").append(matrixText(m.inverse())); }
+                                        catch (ArithmeticException ex) { out.append("\nاین ماتریس وارون ندارد."); }
+                                    }
+                                    return out.toString();
+                                });
+                            break;
+                        case 4:
+                            promptTool("دو عدد مختلط", "a,b;c,d یعنی a+bi و c+di",
+                                input -> {
+                                    String[] pair = input.split(";");
+                                    if (pair.length!=2) throw new IllegalArgumentException("دو عدد را با ; جدا کن");
+                                    ComplexNumber a = parseComplex(pair[0]);
+                                    ComplexNumber b = parseComplex(pair[1]);
+                                    return "جمع: " + a.add(b) + "\nتفریق: " + a.subtract(b)
+                                        + "\nضرب: " + a.multiply(b) + "\nتقسیم: " + a.divide(b);
+                                });
+                            break;
+                        case 5:
+                            promptTool("تابع و بازه", "عبارت;xشروع;xپایان;تعداد بازه زوج؛ مثال: x^2;0;2;100",
+                                input -> {
+                                    String[] p = input.split(";");
+                                    if (p.length!=4) throw new IllegalArgumentException("چهار بخش با ; جدا کن");
+                                    String expressionText=p[0].trim();
+                                    double from=Double.parseDouble(p[1].trim());
+                                    double to=Double.parseDouble(p[2].trim());
+                                    int intervals=Integer.parseInt(p[3].trim());
+                                    double midpoint=(from+to)/2.0;
+                                    double derivative=CalculatorWorkbench.numericalDerivative(engine, expressionText, midpoint, 0.0001);
+                                    double integral=CalculatorWorkbench.numericalIntegral(engine, expressionText, from, to, intervals);
+                                    return "مشتق تقریبی در x="+midpoint+": "+derivative
+                                        +"\nانتگرال معین تقریبی: "+integral;
+                                });
+                            break;
+                        case 6:
+                            promptTool("نمودار تابع", "عبارت;xکمینه;xبیشینه;تعداد نمونه؛ مثال: x^2;-2;2;9",
+                                input -> {
+                                    String[] p=input.split(";");
+                                    if(p.length!=4) throw new IllegalArgumentException("چهار بخش با ; جدا کن");
+                                    List<GraphSampler.Point> points=CalculatorWorkbench.graph(engine,p[0].trim(),
+                                        Double.parseDouble(p[1].trim()),Double.parseDouble(p[2].trim()),
+                                        Integer.parseInt(p[3].trim()));
+                                    StringBuilder out=new StringBuilder("x : y\n");
+                                    for(GraphSampler.Point point:points)
+                                        out.append(point.getX()).append(" : ")
+                                            .append(point.isFinite()?point.getY():"تعریف‌نشده").append("\n");
+                                    return out.toString();
+                                });
+                            break;
+                        case 7:
+                            promptTool("داده‌های آماری", "اعداد را با , جدا کن؛ مثال: 2,4,4,6,8",
+                                input -> {
+                                    String[] parts=input.split(",");
+                                    List<BigDecimal> values=new ArrayList<BigDecimal>();
+                                    for(String part:parts) values.add(new BigDecimal(part.trim()));
+                                    Statistics st=CalculatorWorkbench.statistics(values);
+                                    return "تعداد: "+st.count()+"\nمجموع: "+st.sum()
+                                        +"\nمیانگین: "+st.mean()+"\nمیانه: "+st.median()
+                                        +"\nنما: "+st.modes()+"\nکمینه: "+st.min()
+                                        +"\nبیشینه: "+st.max()+"\nدامنه: "+st.range()
+                                        +"\nواریانس جامعه: "+st.variancePopulation();
+                                });
+                            break;
+                    }
+                }).setNegativeButton("بستن", null).show();
+    }
+
+    private void promptTool(String title, String hint, final ToolAction action) {
+        final EditText field = new EditText(this);
+        field.setSingleLine(false);
+        field.setMinLines(2);
+        field.setTextSize(17);
+        field.setHint(hint);
+        new AlertDialog.Builder(this).setTitle(title).setView(field)
+                .setPositiveButton("محاسبه", (dialog, which) -> {
+                    try {
+                        String result=action.run(field.getText().toString().trim());
+                        new AlertDialog.Builder(this).setTitle("نتیجه")
+                                .setMessage(result).setPositiveButton("باشه",null).show();
+                    } catch (Exception error) {
+                        Toast.makeText(this, error.getMessage()==null?"ورودی نامعتبر است":error.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                    }
+                }).setNegativeButton("انصراف",null).show();
+    }
+
+    private Polynomial parsePolynomial(String input) {
+        String[] parts=input.split(",");
+        if(parts.length==0 || parts.length>3)
+            throw new IllegalArgumentException("ضرایب را از درجه صفر تا دو وارد کن: c,b,a");
+        BigDecimal[] coefficients=new BigDecimal[parts.length];
+        for(int i=0;i<parts.length;i++) coefficients[i]=new BigDecimal(parts[i].trim());
+        return new Polynomial(coefficients);
+    }
+
+    private ComplexNumber parseComplex(String input) {
+        String[] parts=input.split(",");
+        if(parts.length!=2) throw new IllegalArgumentException("هر عدد مختلط باید به شکل a,b باشد");
+        return new ComplexNumber(new BigDecimal(parts[0].trim()),new BigDecimal(parts[1].trim()));
+    }
+
+    private String polynomialText(Polynomial p) {
+        StringBuilder out=new StringBuilder();
+        for(int i=p.degree();i>=0;i--) {
+            BigDecimal c=p.coefficient(i);
+            if(c.signum()==0) continue;
+            if(out.length()>0 && c.signum()>0) out.append(" + ");
+            else if(c.signum()<0) out.append(" - ");
+            BigDecimal magnitude=c.abs();
+            if(i==0 || magnitude.compareTo(BigDecimal.ONE)!=0) out.append(magnitude.stripTrailingZeros().toPlainString());
+            if(i>0) out.append("x");
+            if(i>1) out.append("^").append(i);
+        }
+        return out.length()==0?"0":out.toString().trim();
+    }
+
+    private String matrixText(Matrix matrix) {
+        StringBuilder out=new StringBuilder();
+        for(int r=0;r<matrix.getRowCount();r++) {
+            for(int c=0;c<matrix.getColumnCount();c++) {
+                if(c>0) out.append("   ");
+                out.append(matrix.get(r,c).stripTrailingZeros().toPlainString());
+            }
+            if(r+1<matrix.getRowCount()) out.append("\n");
+        }
+        return out.toString();
     }
 
     private LinearLayout.LayoutParams matchWrap() {
