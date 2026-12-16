@@ -10,6 +10,12 @@ import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Bitmap;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import android.content.ClipboardManager;
 import android.content.ClipData;
 import android.content.res.ColorStateList;
@@ -201,6 +207,13 @@ public final class MainActivity extends Activity {
         root.addView(variableButton, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
 
+        Button photoSolve = new Button(this);
+        photoSolve.setText("عکس بگیر و سؤال را حل کن");
+        styleButton(photoSolve, true);
+        photoSolve.setOnClickListener(v -> captureQuestionPhoto());
+        root.addView(photoSolve, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
+
         Button learning = new Button(this);
         learning.setText("آموزش و کتابخانهٔ ریاضی");
         styleButton(learning, true);
@@ -272,7 +285,7 @@ public final class MainActivity extends Activity {
 
 
     private void showLearningGrades() {
-        final String[] grades = {"هفتم", "هشتم", "نهم", "دهم", "یازدهم", "دوازدهم"};
+        final String[] grades = {"اول", "دوم", "سوم", "چهارم", "پنجم", "ششم", "هفتم", "هشتم", "نهم", "دهم", "یازدهم", "دوازدهم"};
         new AlertDialog.Builder(this).setTitle("پایهٔ تحصیلی را انتخاب کن")
                 .setItems(grades, (dialog, which) -> showLearningResources(which)).show();
     }
@@ -322,6 +335,80 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, "مرورگر یا برنامهٔ بازکنندهٔ لینک در دسترس نیست",
                     Toast.LENGTH_LONG).show();
         }
+    }
+
+    private static final int REQUEST_QUESTION_PHOTO = 7312;
+
+    private void captureQuestionPhoto() {
+        Intent camera = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        if (camera.resolveActivity(getPackageManager()) == null) {
+            Toast.makeText(this, "برنامهٔ دوربین در دسترس نیست", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            startActivityForResult(camera, REQUEST_QUESTION_PHOTO);
+        } catch (Exception error) {
+            Toast.makeText(this, "بازکردن دوربین ممکن نشد", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_QUESTION_PHOTO || resultCode != RESULT_OK || data == null) return;
+        Object extra = data.getExtras() == null ? null : data.getExtras().get("data");
+        if (!(extra instanceof Bitmap)) {
+            Toast.makeText(this, "عکس قابل خواندن نبود؛ دوباره عکس بگیر", Toast.LENGTH_LONG).show();
+            return;
+        }
+        recognizeQuestion((Bitmap) extra);
+    }
+
+    private void recognizeQuestion(Bitmap bitmap) {
+        TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        InputImage image = InputImage.fromBitmap(bitmap, 0);
+        recognizer.process(image)
+                .addOnSuccessListener(result -> {
+                    recognizer.close();
+                    String extracted = normalizeMathText(result.getText());
+                    showRecognizedQuestion(extracted);
+                })
+                .addOnFailureListener(error -> {
+                    recognizer.close();
+                    Toast.makeText(this, "تشخیص متن عکس ناموفق بود؛ عکس واضح‌تری بگیر", Toast.LENGTH_LONG).show();
+                });
+    }
+
+    private String normalizeMathText(String text) {
+        if (text == null) return "";
+        return text.replace('۰','0').replace('۱','1').replace('۲','2')
+                .replace('۳','3').replace('۴','4').replace('۵','5')
+                .replace('۶','6').replace('۷','7').replace('۸','8')
+                .replace('۹','9').replace('٠','0').replace('١','1')
+                .replace('٢','2').replace('٣','3').replace('٤','4')
+                .replace('٥','5').replace('٦','6').replace('٧','7')
+                .replace('٨','8').replace('٩','9')
+                .replace('×','*').replace('÷','/').replace('−','-')
+                .replace('٫','.').trim();
+    }
+
+    private void showRecognizedQuestion(String recognized) {
+        final EditText editable = new EditText(this);
+        editable.setText(recognized);
+        editable.setMinLines(3);
+        editable.setTextSize(17);
+        editable.setHint("عبارت یا معادلهٔ ریاضی تشخیص‌داده‌شده");
+        new AlertDialog.Builder(this)
+                .setTitle("متن تشخیص‌داده‌شده — قبل از حل بررسی کن")
+                .setMessage("فعلاً حل خودکار برای عبارت‌ها و محاسبات ریاضی پشتیبانی می‌شود. اگر OCR اشتباه خوانده، متن را اصلاح کن.")
+                .setView(editable)
+                .setPositiveButton("حل سؤال", (dialog, which) -> {
+                    String question = editable.getText().toString().trim();
+                    expression.setText(question);
+                    expression.setSelection(expression.length());
+                    calculate();
+                })
+                .setNegativeButton("لغو", null)
+                .show();
     }
 
     private void toggleAngleMode() {
