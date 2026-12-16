@@ -84,6 +84,8 @@ public final class FractionExpressionEngine {
                 BigInteger result = BigInteger.ONE;
                 for (int i = 2; i <= n; i++) result = result.multiply(BigInteger.valueOf(i));
                 value = RationalNumber.of(result);
+            } else if (take('%')) {
+                value = value.divide(RationalNumber.of(100, 1));
             } else return value;
         }
     }
