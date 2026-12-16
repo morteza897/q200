@@ -12,6 +12,8 @@ import android.content.ClipboardManager;
 import android.content.ClipData;
 import android.content.res.ColorStateList;
 import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
@@ -66,8 +68,9 @@ public final class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(28), dp(18), dp(18));
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setBackgroundColor(Color.rgb(12, 12, 18));
-        scroll.setBackgroundColor(Color.rgb(12, 12, 18));
+        root.setBackgroundColor(Color.TRANSPARENT);
+        scroll.setBackgroundColor(Color.TRANSPARENT);
+        scroll.setFillViewport(true);
         scroll.addView(root);
 
         TextView heading = new TextView(this);
@@ -103,6 +106,7 @@ public final class MainActivity extends Activity {
         root.addView(previewLabel, matchWrap());
 
         mathPreview = new MathExpressionPreviewView(this);
+        mathPreview.setBackgroundColor(Color.argb(178, 15, 17, 30));
         LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(112));
         previewParams.bottomMargin = dp(8);
@@ -130,7 +134,8 @@ public final class MainActivity extends Activity {
         answer.setText("پاسخ");
         answer.setTextSize(26);
         answer.setTextColor(Color.rgb(220, 190, 255));
-        answer.setBackgroundColor(Color.rgb(31, 23, 43));
+        answer.setBackgroundColor(Color.argb(178, 28, 27, 48));
+        answer.setElevation(dp(5));
         answer.setGravity(Gravity.CENTER);
         answer.setPadding(dp(8), dp(18), dp(8), dp(18));
         root.addView(answer, matchWrap());
@@ -240,7 +245,20 @@ public final class MainActivity extends Activity {
         });
         root.addView(equals, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
-        setContentView(scroll);
+        FrameLayout stage = new FrameLayout(this);
+        ImageView castleBackground = new ImageView(this);
+        castleBackground.setImageResource(R.drawable.night_castle_bg);
+        castleBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        castleBackground.setContentDescription(null);
+        stage.addView(castleBackground, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        View readabilityScrim = new View(this);
+        readabilityScrim.setBackgroundColor(Color.argb(112, 3, 7, 18));
+        stage.addView(readabilityScrim, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        stage.addView(scroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(stage);
     }
 
     private void toggleAngleMode() {
@@ -1284,7 +1302,9 @@ public final class MainActivity extends Activity {
         button.setTextColor(Color.rgb(242, 234, 255));
         button.setAllCaps(false);
         button.setBackgroundTintList(ColorStateList.valueOf(
-                accent ? Color.rgb(102, 55, 150) : Color.rgb(43, 34, 57)));
+                accent ? Color.argb(190, 92, 63, 139) : Color.argb(154, 30, 39, 62)));
+        button.setElevation(dp(5));
+        button.setTranslationZ(dp(2));
     }
 
     private LinearLayout.LayoutParams matchWrap() {
