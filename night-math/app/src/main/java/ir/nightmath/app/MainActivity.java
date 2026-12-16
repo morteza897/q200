@@ -292,6 +292,7 @@ public final class MainActivity extends Activity {
                                     Matrix m = new Matrix(values);
                                     StringBuilder out = new StringBuilder("ترانهاده:\n").append(matrixText(m.transpose()));
                                     if (m.getRowCount()==m.getColumnCount()) {
+                                        out.append("\nرد ماتریس: ").append(m.trace());
                                         out.append("\nدترمینان: ").append(m.determinant());
                                         try { out.append("\nوارون:\n").append(matrixText(m.inverse())); }
                                         catch (ArithmeticException ex) { out.append("\nاین ماتریس وارون ندارد."); }
@@ -307,7 +308,9 @@ public final class MainActivity extends Activity {
                                     ComplexNumber a = parseComplex(pair[0]);
                                     ComplexNumber b = parseComplex(pair[1]);
                                     return "جمع: " + a.add(b) + "\nتفریق: " + a.subtract(b)
-                                        + "\nضرب: " + a.multiply(b) + "\nتقسیم: " + a.divide(b);
+                                        + "\nضرب: " + a.multiply(b) + "\nتقسیم: " + a.divide(b)
+                                        + "\nمزدوج عدد اول: " + a.conjugate()
+                                        + "\nاندازه عدد اول: " + a.magnitude();
                                 });
                             break;
                         case 5:
