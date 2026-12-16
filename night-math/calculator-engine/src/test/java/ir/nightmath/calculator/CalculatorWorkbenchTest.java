@@ -138,4 +138,12 @@ public class CalculatorWorkbenchTest {
     public void inverseSineRejectsValuesOutsideItsDomain() {
         new ExpressionEngine().evaluate("asin(2)");
     }
+
+    @Test public void structuredEditorExpressionsEvaluateCorrectly() {
+        ExpressionEngine engine = new ExpressionEngine();
+        assertEquals("0.75", engine.evaluate("((3)/(4))").toPlainString());
+        assertEquals("32", engine.evaluate("((2)^(5))").toPlainString());
+        assertEquals("7", engine.evaluate("√(49)").toPlainString());
+        assertEquals("2", engine.evaluate("((1+3)/(2))").toPlainString());
+    }
 }
