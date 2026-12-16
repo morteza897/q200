@@ -139,6 +139,29 @@ public class CalculatorWorkbenchTest {
         new ExpressionEngine().evaluate("asin(2)");
     }
 
+    @Test public void planeAndSolidGeometryFormulasAreAvailableOffline() {
+        assertEquals(0, CalculatorWorkbench.circleArea(new BigDecimal("2"))
+                .compareTo(new BigDecimal("12.56637061435917295384721367063801")));
+        assertEquals(0, CalculatorWorkbench.rectangleArea(new BigDecimal("3"), new BigDecimal("4"))
+                .compareTo(new BigDecimal("12")));
+        assertEquals(0, CalculatorWorkbench.triangleAreaHeron(new BigDecimal("3"),
+                new BigDecimal("4"), new BigDecimal("5")).compareTo(new BigDecimal("6")));
+        assertEquals(0, CalculatorWorkbench.pythagoreanHypotenuse(new BigDecimal("3"),
+                new BigDecimal("4")).compareTo(new BigDecimal("5")));
+        assertEquals(0, CalculatorWorkbench.cuboidVolume(new BigDecimal("2"),
+                new BigDecimal("3"), new BigDecimal("4")).compareTo(new BigDecimal("24")));
+        assertEquals(0, CalculatorWorkbench.cylinderVolume(new BigDecimal("2"),
+                new BigDecimal("3")).compareTo(new BigDecimal("37.69911184307751886154164101191403")));
+        assertEquals(0, CalculatorWorkbench.regularPolygonInteriorAngleSum(5)
+                .compareTo(new BigDecimal("540")));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void geometryRejectsImpossibleTriangle() {
+        CalculatorWorkbench.triangleAreaHeron(new BigDecimal("1"),
+                new BigDecimal("2"), new BigDecimal("9"));
+    }
+
     @Test public void structuredEditorExpressionsEvaluateCorrectly() {
         ExpressionEngine engine = new ExpressionEngine();
         assertEquals("0.75", engine.evaluate("((3)/(4))").toPlainString());
