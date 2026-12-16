@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
     private BigDecimal lastAnswer;
     private RationalNumber lastExactAnswer;
     private BigDecimal memoryValue = BigDecimal.ZERO;
+    private BigDecimal variableX = BigDecimal.ZERO;
     private Button angleButton;
     private Button fractionButton;
     private SharedPreferences localStore;
@@ -51,6 +52,8 @@ public final class MainActivity extends Activity {
         exactFractionMode = localStore.getBoolean("exact_fraction", false);
         try { memoryValue = new BigDecimal(localStore.getString("memory", "0")); }
         catch (NumberFormatException ignored) { memoryValue = BigDecimal.ZERO; }
+        try { variableX = new BigDecimal(localStore.getString("variable_x", "0")); }
+        catch (NumberFormatException ignored) { variableX = BigDecimal.ZERO; }
         engine = new ExpressionEngine(degrees
                 ? ExpressionEngine.AngleUnit.DEG : ExpressionEngine.AngleUnit.RAD);
         buildScreen();
@@ -152,6 +155,12 @@ public final class MainActivity extends Activity {
             memoryTools.addView(memoryButton, new LinearLayout.LayoutParams(0, dp(44), 1f));
         }
         root.addView(memoryTools, matchWrap());
+        Button variableButton = new Button(this);
+        updateVariableButton(variableButton);
+        styleButton(variableButton, false);
+        variableButton.setOnClickListener(v -> promptVariableX(variableButton));
+        root.addView(variableButton, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
 
         Button advanced = new Button(this);
         advanced.setText("ابزارهای پیشرفته ریاضی");
@@ -254,6 +263,40 @@ public final class MainActivity extends Activity {
         expression.setSelection(Math.min(expression.getText().length(), Math.min(start,end) + cursorOffset));
     }
 
+    private void updateVariableButton(Button button) {
+        button.setText("مقدار متغیر x: " + variableX.stripTrailingZeros().toPlainString());
+    }
+
+    private void promptVariableX(Button button) {
+        final EditText field = new EditText(this);
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        field.setText(variableX.stripTrailingZeros().toPlainString());
+        new AlertDialog.Builder(this).setTitle("تنظیم مقدار x").setView(field)
+                .setPositiveButton("ذخیره", (dialog, which) -> {
+                    try {
+                        variableX = parseDecimal(field.getText().toString());
+                        localStore.edit().putString("variable_x", variableX.toPlainString()).apply();
+                        updateVariableButton(button);
+                    } catch (RuntimeException error) {
+                        Toast.makeText(this, "مقدار x نامعتبر است", Toast.LENGTH_SHORT).show();
+                    }
+                }).setNegativeButton("لغو", null).show();
+    }
+
+    private BigDecimal parseDecimal(String input) {
+        StringBuilder normalized = new StringBuilder();
+        for (int i=0;i<input.length();i++) {
+            char ch = input.charAt(i);
+            if (ch >= '۰' && ch <= '۹') ch = (char)('0' + ch - '۰');
+            else if (ch >= '٠' && ch <= '٩') ch = (char)('0' + ch - '٠');
+            if (ch == '٫' || ch == '،') ch = '.';
+            normalized.append(ch);
+        }
+        return new BigDecimal(normalized.toString().trim());
+    }
+
     private void handleMemoryKey(String key) {
         if ("MC".equals(key)) {
             memoryValue = BigDecimal.ZERO;
@@ -290,9 +333,10 @@ public final class MainActivity extends Activity {
                 answer.setText(result.toString());
                 saveHistory(entered, result.toString());
             } else {
-                CalculationResult result = engine.evaluate(entered,
-                        lastAnswer == null ? Collections.<String, BigDecimal>emptyMap()
-                                : Collections.singletonMap("ans", lastAnswer));
+                java.util.HashMap<String, BigDecimal> variables = new java.util.HashMap<String, BigDecimal>();
+                variables.put("x", variableX);
+                if (lastAnswer != null) variables.put("ans", lastAnswer);
+                CalculationResult result = engine.evaluate(entered, variables);
                 lastAnswer = result.getValue();
                 lastExactAnswer = null;
                 answer.setText(result.toPlainString());
@@ -449,7 +493,7 @@ public final class MainActivity extends Activity {
                                 input -> {
                                     String[] parts=input.split(",");
                                     List<BigDecimal> values=new ArrayList<BigDecimal>();
-                                    for(String part:parts) values.add(new BigDecimal(part.trim()));
+                                    for(String part:parts) values.add(parseDecimal(part.trim()));
                                     Statistics st=CalculatorWorkbench.statistics(values);
                                     StringBuilder out = new StringBuilder("تعداد: ").append(st.count())
                                         .append("\nمجموع: ").append(st.sum())
@@ -644,7 +688,7 @@ public final class MainActivity extends Activity {
             for (int col=0;col<cells.length;col++) {
                 String cell = cells[col].trim();
                 if (cell.isEmpty()) throw new IllegalArgumentException("درایه ماتریس خالی است");
-                values[r][col] = new BigDecimal(cell);
+                values[r][col] = parseDecimal(cell);
             }
         }
         return new Matrix(values);
@@ -655,14 +699,14 @@ public final class MainActivity extends Activity {
         if(parts.length==0 || parts.length>3)
             throw new IllegalArgumentException("ضرایب را از درجه صفر تا دو وارد کن: c,b,a");
         BigDecimal[] coefficients=new BigDecimal[parts.length];
-        for(int i=0;i<parts.length;i++) coefficients[i]=new BigDecimal(parts[i].trim());
+        for(int i=0;i<parts.length;i++) coefficients[i]=parseDecimal(parts[i].trim());
         return new Polynomial(coefficients);
     }
 
     private ComplexNumber parseComplex(String input) {
         String[] parts=input.split(",");
         if(parts.length!=2) throw new IllegalArgumentException("هر عدد مختلط باید به شکل a,b باشد");
-        return new ComplexNumber(new BigDecimal(parts[0].trim()),new BigDecimal(parts[1].trim()));
+        return new ComplexNumber(parseDecimal(parts[0].trim()),parseDecimal(parts[1].trim()));
     }
 
     private String polynomialText(Polynomial p) {
