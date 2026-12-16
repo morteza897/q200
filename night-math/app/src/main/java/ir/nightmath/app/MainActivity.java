@@ -291,7 +291,18 @@ public final class MainActivity extends Activity {
     }
 
     private void showLearningResources(int gradeIndex) {
-        final String grade = new String[]{"هفتم","هشتم","نهم","دهم","یازدهم","دوازدهم"}[gradeIndex];
+        int gradeNumber = gradeIndex + 1;
+        if (gradeNumber < 7) {
+            new AlertDialog.Builder(this)
+                    .setTitle("ریاضی پایهٔ " + new String[]{"اول","دوم","سوم","چهارم","پنجم","ششم"}[gradeIndex])
+                    .setMessage("منابع این پایه هنوز به کتابخانهٔ آفلاین اضافه نشده‌اند. نسخهٔ یکپارچهٔ NIGHT MATH پایه‌های ۱ تا ۱۲ را پشتیبانی می‌کند.")
+                    .setPositiveButton("کتاب‌های رسمی", (dialog, which) ->
+                            openLearningUrl("https://chap.sch.ir/"))
+                    .setNegativeButton("بستن", null).show();
+            return;
+        }
+        int index = gradeNumber - 7;
+        final String grade = new String[]{"هفتم","هشتم","نهم","دهم","یازدهم","دوازدهم"}[index];
         final String hamyar = new String[]{
                 "https://hamyar.me/gam-riaiz7/",
                 "https://hamyar.me/gambegam-8-riazi/",
@@ -299,16 +310,16 @@ public final class MainActivity extends Activity {
                 "https://hamyar.me/gam-riazi10/",
                 "https://hamyar.me/topics/paye11/",
                 "https://hamyar.me/topics/پایه-دوازدهم/"
-        }[gradeIndex];
+        }[index];
         final String[] videoUrls;
         final String[] videoTitles;
-        if (gradeIndex == 0) {
+        if (index == 0) {
             videoTitles = new String[]{"الگوهای عددی – دکتر طاهره شهرکی","حل نمونه سؤال – قسمت ۱","حل نمونه سؤال – قسمت ۲","حل نمونه سؤال – قسمت ۳"};
             videoUrls = new String[]{"https://aparat.com/v/pvy4br8","https://aparat.com/v/mitv6iq","https://aparat.com/v/lsvu7e4","https://aparat.com/v/hmk1u8l"};
-        } else if (gradeIndex == 1) {
+        } else if (index == 1) {
             videoTitles = new String[]{"حل نمونه سؤال – سری ۳، قسمت ۱","حل نمونه سؤال – سری ۳، قسمت ۲","حل نمونه سؤال – سری ۳، قسمت ۳","حل نمونه سؤال – سری ۲، قسمت ۱"};
             videoUrls = new String[]{"https://aparat.com/v/zgr0310","https://aparat.com/v/znnmn1b","https://aparat.com/v/jbnu291","https://aparat.com/v/qutm61e"};
-        } else if (gradeIndex == 2) {
+        } else if (index == 2) {
             videoTitles = new String[]{"نماد علمی","جذر و رادیکال","ریشه‌گیری","توان"};
             videoUrls = new String[]{"https://aparat.com/v/ipfblcv","https://aparat.com/v/jcx4873","https://aparat.com/v/mxm1tal","https://aparat.com/v/baiyc19"};
         } else {
@@ -316,16 +327,13 @@ public final class MainActivity extends Activity {
             videoUrls = new String[]{"https://www.aparat.com/result/" + Uri.encode("طاهره شهرکی ریاضی " + grade)};
         }
         final String[] choices = new String[videoTitles.length + 1];
-        choices[0] = "گام‌به‌گام، پاسخ تمرین‌ها و PDFهای همیار";
+        choices[0] = "گام‌به‌گام و پاسخ تمرین‌ها در همیار";
         System.arraycopy(videoTitles, 0, choices, 1, videoTitles.length);
-        new AlertDialog.Builder(this)
-                .setTitle("ریاضی پایهٔ " + grade)
+        new AlertDialog.Builder(this).setTitle("ریاضی پایهٔ " + grade)
                 .setItems(choices, (dialog, which) -> {
                     if (which == 0) openLearningUrl(hamyar);
                     else openLearningUrl(videoUrls[which - 1]);
-                })
-                .setNegativeButton("بازگشت", null)
-                .show();
+                }).setNegativeButton("بازگشت", null).show();
     }
 
     private void openLearningUrl(String url) {
