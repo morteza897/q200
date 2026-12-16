@@ -211,7 +211,6 @@ public final class MainActivity extends Activity {
             {"asin(","acos(","atan(","ln("},
             {"abs(","exp(","floor(","ceil("},
             {"round(","root(",";","پاک"},
-            {"cbrt(","fourthroot(","x","⌫"},
             {"π","e","x","⌫"},
             {"کسر","توان","رادیکال","ANS"}
         };
