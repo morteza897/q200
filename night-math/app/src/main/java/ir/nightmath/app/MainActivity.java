@@ -386,15 +386,15 @@ public final class MainActivity extends Activity {
         });
     }
 
+
     private void inequalityTool() {
-        askInputs("نامعادله ax² + bx + c و رابطه",
-                new String[]{"ضریب a", "ضریب b", "ضریب c", "رابطه: < یا <= یا > یا >="}, v -> {
-            Polynomial p = new Polynomial(number(v[2]),number(v[1]),number(v[0]));
+        askInputs("حل نامعادله چندجمله‌ای", new String[]{"عبارت بر حسب x؛ نمونه: (x-1)(x-2)(x-3)", "رابطه: < یا <= یا > یا >="}, v -> {
+            Polynomial p = new PolynomialExpressionParser().parse(v[0]);
             InequalitySolver.Relation relation;
-            if ("<".equals(v[3])) relation=InequalitySolver.Relation.LT;
-            else if ("<=".equals(v[3]) || "≤".equals(v[3])) relation=InequalitySolver.Relation.LE;
-            else if (">".equals(v[3])) relation=InequalitySolver.Relation.GT;
-            else if (">=".equals(v[3]) || "≥".equals(v[3])) relation=InequalitySolver.Relation.GE;
+            if ("<".equals(v[1])) relation=InequalitySolver.Relation.LT;
+            else if ("<=".equals(v[1]) || "≤".equals(v[1])) relation=InequalitySolver.Relation.LE;
+            else if (">".equals(v[1])) relation=InequalitySolver.Relation.GT;
+            else if (">=".equals(v[1]) || "≥".equals(v[1])) relation=InequalitySolver.Relation.GE;
             else throw new IllegalArgumentException("رابطه را فقط از میان <، <=، > یا >= انتخاب کن");
             List<InequalitySolver.Interval> result=InequalitySolver.solve(p,relation);
             showToolResult("مجموعه جواب",result.isEmpty()?"مجموعه جواب تهی است":result.toString());
