@@ -246,7 +246,10 @@ public final class MainActivity extends Activity {
             "ابزار اعداد مختلط",
             "مشتق و انتگرال عددی",
             "نمونه‌های نمودار تابع",
-            "آمار توصیفی"
+            "آمار توصیفی",
+            "جمع، تفریق و ضرب دو ماتریس",
+            "ضرب ماتریس در عدد و رد ماتریس",
+            "جمع و ضرب چندجمله‌ای‌ها"
         };
         new AlertDialog.Builder(this).setTitle("ابزارهای تخصصی آفلاین")
                 .setItems(tools, (dialog, which) -> {
@@ -345,11 +348,62 @@ public final class MainActivity extends Activity {
                                     List<BigDecimal> values=new ArrayList<BigDecimal>();
                                     for(String part:parts) values.add(new BigDecimal(part.trim()));
                                     Statistics st=CalculatorWorkbench.statistics(values);
-                                    return "تعداد: "+st.count()+"\nمجموع: "+st.sum()
-                                        +"\nمیانگین: "+st.mean()+"\nمیانه: "+st.median()
-                                        +"\nنما: "+st.modes()+"\nکمینه: "+st.min()
-                                        +"\nبیشینه: "+st.max()+"\nدامنه: "+st.range()
-                                        +"\nواریانس جامعه: "+st.variancePopulation();
+                                    StringBuilder out = new StringBuilder("تعداد: ").append(st.count())
+                                        .append("\\nمجموع: ").append(st.sum())
+                                        .append("\\nمیانگین: ").append(st.mean())
+                                        .append("\\nمیانه: ").append(st.median())
+                                        .append("\\nنما: ").append(st.modes())
+                                        .append("\\nکمینه: ").append(st.min())
+                                        .append("\\nبیشینه: ").append(st.max())
+                                        .append("\\nدامنه: ").append(st.range())
+                                        .append("\\nواریانس جامعه: ").append(st.variancePopulation())
+                                        .append("\\nانحراف معیار جامعه: ").append(st.standardDeviationPopulation());
+                                    if (st.count() >= 2) {
+                                        out.append("\\nچارک اول: ").append(st.firstQuartile())
+                                            .append("\\nچارک سوم: ").append(st.thirdQuartile())
+                                            .append("\\nواریانس نمونه: ").append(st.varianceSample())
+                                            .append("\\nانحراف معیار نمونه: ").append(st.standardDeviationSample());
+                                    }
+                                    return out.toString();
+                                });
+                            break;
+                        case 8:
+                            promptTool("عملیات دو ماتریس", "A و B را با || جدا کن؛ هر ماتریس: سطرها با ; و درایه‌ها با ,؛ مثال: 1,2;3,4 || 2,0;1,2",
+                                input -> {
+                                    int separator = input.indexOf("||");
+                                    if (separator < 0) throw new IllegalArgumentException("دو ماتریس را با || جدا کن");
+                                    Matrix a = parseMatrix(input.substring(0, separator));
+                                    Matrix b = parseMatrix(input.substring(separator + 2));
+                                    return "جمع:\\n" + matrixText(a.add(b))
+                                        + "\\nتفریق:\\n" + matrixText(a.subtract(b))
+                                        + "\\nضرب:\\n" + matrixText(a.multiply(b));
+                                });
+                            break;
+                        case 9:
+                            promptTool("ضرب اسکالر و رد ماتریس", "ماتریس || عدد؛ مثال: 1,2;3,4 || 3",
+                                input -> {
+                                    int separator = input.indexOf("||");
+                                    if (separator < 0) throw new IllegalArgumentException("ماتریس و عدد را با || جدا کن");
+                                    Matrix matrix = parseMatrix(input.substring(0, separator));
+                                    BigDecimal scalar = new BigDecimal(input.substring(separator + 2).trim());
+                                    StringBuilder out = new StringBuilder("ضرب در عدد:\\n")
+                                        .append(matrixText(matrix.scale(scalar)));
+                                    if (matrix.getRowCount() == matrix.getColumnCount())
+                                        out.append("\\nرد ماتریس: ").append(matrix.trace());
+                                    else out.append("\\nرد فقط برای ماتریس مربعی تعریف می‌شود.");
+                                    return out.toString();
+                                });
+                            break;
+                        case 10:
+                            promptTool("چندجمله‌ای‌ها", "ضرایب هر کدام از درجه صفر به بالا؛ دو چندجمله‌ای را با || جدا کن؛ مثال: 1,2,1 || 3,1",
+                                input -> {
+                                    int separator = input.indexOf("||");
+                                    if (separator < 0) throw new IllegalArgumentException("دو مجموعه ضریب را با || جدا کن");
+                                    Polynomial a = parsePolynomial(input.substring(0, separator).trim());
+                                    Polynomial b = parsePolynomial(input.substring(separator + 2).trim());
+                                    return "جمع: " + polynomialText(a.add(b))
+                                        + "\\nتفریق: " + polynomialText(a.subtract(b))
+                                        + "\\nضرب: " + polynomialText(a.multiply(b));
                                 });
                             break;
                     }
