@@ -112,7 +112,7 @@ public class CalculatorWorkbenchTest {
         assertEquals("0.5", engine.evaluate("50%").toPlainString());
         assertEquals("20", engine.evaluate("200*10%").toPlainString());
         assertEquals("1.5", engine.evaluate("50%+1").toPlainString());
-        assertEquals("0.5", new FractionExpressionEngine().evaluate("50%").toString());
+        assertEquals("1/2", new FractionExpressionEngine().evaluate("50%").toString());
         assertEquals("1/4", new FractionExpressionEngine().evaluate("25%").toString());
     }
 
