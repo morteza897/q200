@@ -33,6 +33,7 @@ import ir.nightmath.calculator.*;
 /** Native offline calculator shell with local-only settings and history. */
 public final class MainActivity extends Activity {
     private EditText expression;
+    private MathExpressionPreviewView mathPreview;
     private TextView answer;
     private ExpressionEngine engine;
     private boolean degrees = false;
@@ -93,6 +94,28 @@ public final class MainActivity extends Activity {
         expression.setImeOptions(EditorInfo.IME_ACTION_DONE);
         expression.setHint("عبارت ریاضی را وارد کن");
         root.addView(expression, matchWrap());
+
+        TextView previewLabel = new TextView(this);
+        previewLabel.setText("نمایش ریاضی");
+        previewLabel.setTextColor(Color.rgb(190, 160, 225));
+        previewLabel.setTextSize(12);
+        previewLabel.setPadding(dp(2), dp(8), dp(2), dp(2));
+        root.addView(previewLabel, matchWrap());
+
+        mathPreview = new MathExpressionPreviewView(this);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(112));
+        previewParams.bottomMargin = dp(8);
+        root.addView(mathPreview, previewParams);
+        mathPreview.setExpression("");
+
+        expression.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                mathPreview.setExpression(s == null ? "" : s.toString());
+            }
+            @Override public void afterTextChanged(android.text.Editable editable) { }
+        });
 
         answer = new TextView(this);
         answer.setText("پاسخ");
