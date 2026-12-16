@@ -172,8 +172,13 @@ public final class MainActivity extends Activity {
             expression.getText().replace(Math.min(start,end), Math.max(start,end), "");
             return;
         }
-        expression.getText().replace(Math.min(start,end), Math.max(start,end), key);
-        expression.setSelection(Math.min(expression.getText().length(), Math.max(start,end) + key.length()));
+        String insertion = key;
+        int cursorOffset = key.length();
+        if ("کسر".equals(key)) { insertion = "()/()"; cursorOffset = 1; }
+        else if ("توان".equals(key)) { insertion = "^()"; cursorOffset = 2; }
+        else if ("رادیکال".equals(key)) { insertion = "√()"; cursorOffset = 2; }
+        expression.getText().replace(Math.min(start,end), Math.max(start,end), insertion);
+        expression.setSelection(Math.min(expression.getText().length(), Math.min(start,end) + cursorOffset));
     }
 
     private void calculate() {
