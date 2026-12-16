@@ -411,7 +411,10 @@ public final class MainActivity extends Activity {
                     +"\nمیانگین: "+stats.mean().toPlainString()+"\nمیانه: "+stats.median().toPlainString()
                     +"\nنما: "+stats.modes()+"\nکمینه: "+stats.min().toPlainString()
                     +"\nبیشینه: "+stats.max().toPlainString()+"\nدامنه: "+stats.range().toPlainString()
-                    +"\nواریانس جامعه: "+stats.variancePopulation().toPlainString();
+                    +"\nواریانس جامعه: "+stats.variancePopulation().toPlainString()
+                    +"\nانحراف معیار جامعه: "+stats.standardDeviationPopulation().toPlainString()
+                    +(stats.count()>1?"\nواریانس نمونه: "+stats.varianceSample().toPlainString()
+                    +"\nانحراف معیار نمونه: "+stats.standardDeviationSample().toPlainString():"");
             showToolResult("نتایج آماری",result);
         });
     }
