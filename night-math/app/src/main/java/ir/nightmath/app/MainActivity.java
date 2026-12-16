@@ -911,7 +911,7 @@ public final class MainActivity extends Activity {
             labelPaint.setColor(Color.rgb(190, 180, 205));
             labelPaint.setTextSize(dp(10));
             markerPaint.setColor(Color.rgb(255, 220, 130));
-            markerPaint.setStrokeWidth(dp(1.5f));
+            markerPaint.setStrokeWidth(dp(2));
             markerPaint.setStyle(Paint.Style.STROKE);
             double x0 = points.get(0).getX();
             double x1 = points.get(points.size()-1).getX();
