@@ -81,23 +81,44 @@ public final class Matrix {
             out[r][c] = r == c ? BigDecimal.ONE : BigDecimal.ZERO;
         return new Matrix(out);
     }
+    /**
+     * Fraction-free Bareiss elimination avoids the rounding drift that ordinary
+     * Gaussian elimination introduces when multiplying decimal pivots.
+     */
     public BigDecimal determinant() {
         requireSquare();
+        if (rows == 1) return values[0][0];
         BigDecimal[][] a = copy();
-        BigDecimal det = BigDecimal.ONE;
+        BigDecimal previousPivot = BigDecimal.ONE;
         int sign = 1;
-        for(int p=0;p<rows;p++) {
-            int pivot=p;
-            for(int r=p+1;r<rows;r++) if(a[r][p].abs().compareTo(a[pivot][p].abs())>0) pivot=r;
-            if(a[pivot][p].compareTo(BigDecimal.ZERO)==0) return BigDecimal.ZERO;
-            if(pivot!=p) { BigDecimal[] t=a[p]; a[p]=a[pivot]; a[pivot]=t; sign=-sign; }
-            BigDecimal pv=a[p][p]; det=det.multiply(pv,ExpressionEngine.MC);
-            for(int r=p+1;r<rows;r++) {
-                BigDecimal factor=a[r][p].divide(pv,ExpressionEngine.MC);
-                for(int c=p+1;c<rows;c++) a[r][c]=a[r][c].subtract(factor.multiply(a[p][c],ExpressionEngine.MC),ExpressionEngine.MC);
+        for (int p = 0; p < rows - 1; p++) {
+            int pivotRow = p;
+            for (int r = p + 1; r < rows; r++)
+                if (a[r][p].abs().compareTo(a[pivotRow][p].abs()) > 0) pivotRow = r;
+            if (a[pivotRow][p].signum() == 0) return BigDecimal.ZERO;
+            if (pivotRow != p) {
+                BigDecimal[] swap = a[p];
+                a[p] = a[pivotRow];
+                a[pivotRow] = swap;
+                sign = -sign;
             }
+            BigDecimal pivot = a[p][p];
+            for (int r = p + 1; r < rows; r++) {
+                for (int col = p + 1; col < columns; col++) {
+                    BigDecimal numerator = a[r][col].multiply(pivot)
+                            .subtract(a[r][p].multiply(a[p][col]));
+                    try {
+                        a[r][col] = numerator.divide(previousPivot);
+                    } catch (ArithmeticException nonTerminating) {
+                        a[r][col] = numerator.divide(previousPivot, ExpressionEngine.MC);
+                    }
+                }
+                a[r][p] = BigDecimal.ZERO;
+            }
+            previousPivot = pivot;
         }
-        return sign<0 ? det.negate() : det;
+        BigDecimal result = a[rows - 1][columns - 1];
+        return sign < 0 ? result.negate() : result;
     }
     public Matrix inverse() {
         requireSquare();
