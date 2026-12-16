@@ -127,6 +127,20 @@ public final class FractionExpressionEngine {
             if (!take(')')) fail("پرانتز بسته نشده است");
             return v;
         }
+        if (peekName("nroot") || peekName("root")) {
+            int nameLength = peekName("nroot") ? 5 : 4;
+            readName(nameLength);
+            if (!take('(')) fail("بعد از root پرانتز باز لازم است");
+            RationalNumber degreeValue = parseExpression();
+            if (!take(';')) fail("درجه و عبارت جذر را با ; جدا کن");
+            RationalNumber radicand = parseExpression();
+            if (!take(')')) fail("پرانتز جذر بسته نشده است");
+            if (!degreeValue.isInteger()) fail("درجه جذر باید عدد صحیح باشد");
+            int degree;
+            try { degree = degreeValue.getNumerator().intValueExact(); }
+            catch (ArithmeticException ex) { fail("درجه جذر خارج از محدوده است"); return radicand; }
+            return exactNthRoot(radicand, degree);
+        }
         if (peekName("sqrt") || peekName("cbrt") || peekName("fourthroot")) {
             int degree;
             if (peekName("fourthroot")) { readName(10); degree = 4; }
@@ -188,7 +202,9 @@ public final class FractionExpressionEngine {
         return c == '(' || c == '√' || c == '∛' || c == '∜' || Character.isDigit(c) || c == '.'
                 || (pos + 4 <= input.length() && (input.regionMatches(true, pos, "sqrt", 0, 4)
                 || input.regionMatches(true, pos, "cbrt", 0, 4)))
-                || (pos + 10 <= input.length() && input.regionMatches(true, pos, "fourthroot", 0, 10));
+                || (pos + 10 <= input.length() && input.regionMatches(true, pos, "fourthroot", 0, 10))
+                || (pos + 5 <= input.length() && input.regionMatches(true, pos, "nroot", 0, 5))
+                || (pos + 4 <= input.length() && input.regionMatches(true, pos, "root", 0, 4));
     }
 
     private boolean peekName(String name) {
