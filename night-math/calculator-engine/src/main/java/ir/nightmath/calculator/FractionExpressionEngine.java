@@ -39,6 +39,14 @@ public final class FractionExpressionEngine {
             spaces();
             if (take('*')) value = value.multiply(parseUnary());
             else if (take('/')) value = value.divide(parseUnary());
+            else if (take('%')) {
+                RationalNumber divisor = parseUnary();
+                if (divisor.getNumerator().signum() == 0) fail("باقی‌مانده بر صفر تعریف نشده است");
+                BigInteger quotientNumerator = value.getNumerator().multiply(divisor.getDenominator());
+                BigInteger quotientDenominator = value.getDenominator().multiply(divisor.getNumerator());
+                BigInteger quotient = quotientNumerator.divide(quotientDenominator);
+                value = value.subtract(divisor.multiply(RationalNumber.of(quotient)));
+            }
             else if (startsPrimary()) value = value.multiply(parseUnary());
             else return value;
         }
@@ -84,9 +92,18 @@ public final class FractionExpressionEngine {
                 BigInteger result = BigInteger.ONE;
                 for (int i = 2; i <= n; i++) result = result.multiply(BigInteger.valueOf(i));
                 value = RationalNumber.of(result);
-            } else if (take('%')) {
-                value = value.divide(RationalNumber.of(100, 1));
-            } else return value;
+            } else {
+                spaces();
+                if (pos < input.length() && input.charAt(pos) == '%') {
+                    int percentPosition = pos;
+                    pos++;
+                    if (startsPrimary()) {
+                        pos = percentPosition;
+                        return value;
+                    }
+                    value = value.divide(RationalNumber.of(100, 1));
+                } else return value;
+            }
         }
     }
 
