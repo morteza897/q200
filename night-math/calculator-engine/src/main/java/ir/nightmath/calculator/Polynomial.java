@@ -38,6 +38,12 @@ public final class Polynomial {
         for(int i=0;i<n;i++) out[i]=coefficient(i).add(other.coefficient(i),ExpressionEngine.MC);
         return new Polynomial(out);
     }
+    public Polynomial subtract(Polynomial other) {
+        int n = Math.max(coefficients.length, other.coefficients.length);
+        BigDecimal[] out = new BigDecimal[n];
+        for (int i=0;i<n;i++) out[i] = coefficient(i).subtract(other.coefficient(i), ExpressionEngine.MC);
+        return new Polynomial(out);
+    }
     public Polynomial multiply(Polynomial other) {
         BigDecimal[] out=new BigDecimal[degree()+other.degree()+1];
         for(int i=0;i<out.length;i++) out[i]=BigDecimal.ZERO;
