@@ -609,9 +609,9 @@ public final class MainActivity extends Activity {
                                     String[] p = input.split(";");
                                     if (p.length!=4) throw new IllegalArgumentException("چهار بخش با ; جدا کن");
                                     String expressionText=p[0].trim();
-                                    double from=Double.parseDouble(p[1].trim());
-                                    double to=Double.parseDouble(p[2].trim());
-                                    int intervals=Integer.parseInt(p[3].trim());
+                                    double from=parseDecimal(p[1].trim()).doubleValue();
+                                    double to=parseDecimal(p[2].trim()).doubleValue();
+                                    int intervals=parseDecimal(p[3].trim()).intValueExact();
                                     double midpoint=(from+to)/2.0;
                                     double derivative=CalculatorWorkbench.numericalDerivative(engine, expressionText, midpoint, 0.0001);
                                     double integral=CalculatorWorkbench.numericalIntegral(engine, expressionText, from, to, intervals);
@@ -666,7 +666,7 @@ public final class MainActivity extends Activity {
                                     int separator = input.indexOf("||");
                                     if (separator < 0) throw new IllegalArgumentException("ماتریس و عدد را با || جدا کن");
                                     Matrix matrix = parseMatrix(input.substring(0, separator));
-                                    BigDecimal scalar = new BigDecimal(input.substring(separator + 2).trim());
+                                    BigDecimal scalar = parseDecimal(input.substring(separator + 2).trim());
                                     StringBuilder out = new StringBuilder("ضرب در عدد:\n")
                                         .append(matrixText(matrix.scale(scalar)));
                                     if (matrix.getRowCount() == matrix.getColumnCount())
