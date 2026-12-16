@@ -117,6 +117,15 @@ public final class MainActivity extends Activity {
             @Override public void afterTextChanged(android.text.Editable editable) { }
         });
 
+        mathPreview.setOnPartTapListener((start, end, kind) -> {
+            int safeStart = Math.max(0, Math.min(start, expression.length()));
+            int safeEnd = Math.max(safeStart, Math.min(end, expression.length()));
+            expression.requestFocus();
+            expression.setSelection(safeStart, safeEnd);
+            Toast.makeText(this, kind + " انتخاب شد؛ حالا می‌توانی آن را ویرایش یا جایگزین کنی",
+                    Toast.LENGTH_SHORT).show();
+        });
+
         answer = new TextView(this);
         answer.setText("پاسخ");
         answer.setTextSize(26);
