@@ -52,7 +52,7 @@ public final class CalculatorWorkbench {
         if (engine == null || expression == null) throw new IllegalArgumentException("تابع الزامی است");
         return NumericalCalculus.derivative(new GraphSampler.Function() {
             @Override public double apply(double value) {
-                return engine.evaluate(expression, singletonVariable(value)).toBigDecimal().doubleValue();
+                return engine.evaluate(expression, singletonVariable(value)).getValue().doubleValue();
             }
         }, x, step);
     }
