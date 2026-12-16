@@ -99,6 +99,80 @@ public final class Polynomial {
             if(r1.compareTo(r2)!=0) roots.add(r2);
             return roots;
         }
-        throw new UnsupportedOperationException("ریشه‌یابی دقیق فعلاً فقط برای چندجمله‌ای درجه یک و دو پیاده‌سازی شده است");
+        if(degree()>4)
+            throw new UnsupportedOperationException("ریشه‌یابی چندجمله‌ای تا درجهٔ چهار پشتیبانی می‌شود");
+        return approximateRoots();
     }
+    /**
+     * Numerical real-root isolation for cubics and quartics.
+     * Results are approximations (double precision), unlike the exact quadratic path.
+     * Derivative roots split the Cauchy-bounded domain into monotone intervals;
+     * checking critical points also retains even-multiplicity roots.
+     */
+    private List<BigDecimal> approximateRoots() {
+        double[] c=new double[coefficients.length];
+        double scale=0.0;
+        for(int i=0;i<c.length;i++) { c[i]=coefficients[i].doubleValue(); scale=Math.max(scale,Math.abs(c[i])); }
+        if(!Double.isFinite(scale)) throw new ArithmeticException("ضرایب خارج از محدودهٔ محاسبات عددی هستند");
+        List<Double> found=realRootsOf(c);
+        List<BigDecimal> result=new ArrayList<BigDecimal>();
+        for(Double root:found) result.add(BigDecimal.valueOf(root));
+        return result;
+    }
+
+    private static List<Double> realRootsOf(double[] c) {
+        List<Double> roots=new ArrayList<Double>();
+        int degree=c.length-1;
+        while(degree>0 && c[degree]==0.0) degree--;
+        if(degree==0) return roots;
+        if(degree==1) {
+            roots.add(-c[0]/c[1]);
+            return roots;
+        }
+        double lead=Math.abs(c[degree]), bound=1.0;
+        for(int i=0;i<degree;i++) bound=Math.max(bound,1.0+Math.abs(c[i])/lead);
+        double[] derivative=new double[degree];
+        for(int i=1;i<=degree;i++) derivative[i-1]=i*c[i];
+        List<Double> critical=realRootsOf(derivative);
+        List<Double> cuts=new ArrayList<Double>();
+        cuts.add(-bound);
+        for(double x:critical) if(x>-bound && x<bound) cuts.add(x);
+        cuts.add(bound);
+        java.util.Collections.sort(cuts);
+        double norm=0.0;
+        for(double v:c) norm+=Math.abs(v)*Math.pow(Math.max(1.0,bound),degree);
+        double valueTolerance=1e-10*Math.max(1.0,norm);
+        for(double x:critical) {
+            if(x>=-bound && x<=bound && Math.abs(evaluateDouble(c,degree,x))<=valueTolerance)
+                addUnique(roots,x);
+        }
+        for(int i=0;i<cuts.size()-1;i++) {
+            double left=cuts.get(i), right=cuts.get(i+1);
+            double fl=evaluateDouble(c,degree,left), fr=evaluateDouble(c,degree,right);
+            if(Math.abs(fl)<=valueTolerance) addUnique(roots,left);
+            if(Math.abs(fr)<=valueTolerance) addUnique(roots,right);
+            if(!Double.isFinite(fl)||!Double.isFinite(fr)||fl==0.0||fr==0.0||Math.signum(fl)==Math.signum(fr)) continue;
+            for(int iteration=0;iteration<160;iteration++) {
+                double mid=left+(right-left)/2.0;
+                double fm=evaluateDouble(c,degree,mid);
+                if(fm==0.0 || Math.abs(right-left)<=1e-12*Math.max(1.0,Math.abs(mid))) { left=right=mid; break; }
+                if(Math.signum(fl)==Math.signum(fm)) { left=mid; fl=fm; } else { right=mid; fr=fm; }
+            }
+            addUnique(roots,left+(right-left)/2.0);
+        }
+        java.util.Collections.sort(roots);
+        return roots;
+    }
+
+    private static double evaluateDouble(double[] c,int degree,double x) {
+        double value=c[degree];
+        for(int i=degree-1;i>=0;i--) value=value*x+c[i];
+        return value;
+    }
+    private static void addUnique(List<Double> roots,double value) {
+        if(!Double.isFinite(value)) return;
+        for(double root:roots) if(Math.abs(root-value)<=1e-8*Math.max(1.0,Math.abs(value))) return;
+        roots.add(value);
+    }
+
 }
