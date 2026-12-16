@@ -427,16 +427,23 @@ public final class MainActivity extends Activity {
                 | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
                 | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
         field.setText(variableX.stripTrailingZeros().toPlainString());
-        new AlertDialog.Builder(this).setTitle("تنظیم مقدار x").setView(field)
-                .setPositiveButton("ذخیره", (dialog, which) -> {
+        final AlertDialog variableDialog = new AlertDialog.Builder(this)
+                .setTitle("تنظیم مقدار x").setView(field)
+                .setPositiveButton("ذخیره", null)
+                .setNegativeButton("لغو", null).create();
+        variableDialog.setOnShowListener(ignored ->
+                variableDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                     try {
-                        variableX = parseDecimal(field.getText().toString());
+                        BigDecimal parsed = parseDecimal(field.getText().toString());
+                        variableX = parsed;
                         localStore.edit().putString("variable_x", variableX.toPlainString()).apply();
                         updateVariableButton(button);
+                        variableDialog.dismiss();
                     } catch (RuntimeException error) {
                         Toast.makeText(this, "مقدار x نامعتبر است", Toast.LENGTH_SHORT).show();
                     }
-                }).setNegativeButton("لغو", null).show();
+                }));
+        variableDialog.show();
     }
 
     private BigDecimal parseDecimal(String input) {
@@ -747,8 +754,12 @@ public final class MainActivity extends Activity {
         final EditText bi = numericField("قسمت موهومی عدد دوم (d)");
         panel.addView(ar, matchWrap()); panel.addView(ai, matchWrap());
         panel.addView(br, matchWrap()); panel.addView(bi, matchWrap());
-        new AlertDialog.Builder(this).setTitle("ماشین حساب اعداد مختلط")
-                .setView(panel).setPositiveButton("محاسبه", (dialog, which) -> {
+        final AlertDialog complexDialog = new AlertDialog.Builder(this)
+                .setTitle("ماشین حساب اعداد مختلط")
+                .setView(panel).setPositiveButton("محاسبه", null)
+                .setNegativeButton("انصراف", null).create();
+        complexDialog.setOnShowListener(ignored ->
+                complexDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                     try {
                         ComplexNumber a = new ComplexNumber(parseDecimal(ar.getText().toString()),
                                 parseDecimal(ai.getText().toString()));
@@ -760,12 +771,14 @@ public final class MainActivity extends Activity {
                                 + "\nمزدوج عدد اول: " + a.conjugate()
                                 + "\nاندازه عدد اول: " + a.magnitude()
                                 + "\nاندازه عدد دوم: " + b.magnitude();
+                        complexDialog.dismiss();
                         showToolResult(result);
                     } catch (Exception error) {
                         Toast.makeText(this, error.getMessage() == null ? "ورودی نامعتبر است" : error.getMessage(),
                                 Toast.LENGTH_LONG).show();
                     }
-                }).setNegativeButton("انصراف", null).show();
+                }));
+        complexDialog.show();
     }
 
     private EditText numericField(String hint) {
@@ -883,21 +896,28 @@ public final class MainActivity extends Activity {
         field.setMinLines(2);
         field.setTextSize(17);
         field.setHint("عبارت;xکمینه;xبیشینه;تعداد نمونه؛ مثال: x^2;-2;2;301");
-        new AlertDialog.Builder(this).setTitle("رسم نمودار آفلاین").setView(field)
-                .setPositiveButton("رسم نمودار", (dialog, which) -> {
+        final AlertDialog graphDialog = new AlertDialog.Builder(this)
+                .setTitle("رسم نمودار آفلاین").setView(field)
+                .setPositiveButton("رسم نمودار", null)
+                .setNegativeButton("انصراف", null).create();
+        graphDialog.setOnShowListener(ignored ->
+                graphDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                     try {
                         String[] parts = field.getText().toString().trim().split(";");
                         if (parts.length != 4)
                             throw new IllegalArgumentException("چهار بخش را با ; جدا کن");
+                        int samples = parseDecimal(parts[3].trim()).intValueExact();
                         List<GraphSampler.Point> points = CalculatorWorkbench.graph(engine,
                                 parts[0].trim(), parseDecimal(parts[1].trim()).doubleValue(),
-                                parseDecimal(parts[2].trim()).doubleValue(), Integer.parseInt(parts[3].trim()));
+                                parseDecimal(parts[2].trim()).doubleValue(), samples);
+                        graphDialog.dismiss();
                         showInteractiveGraph(parts[0].trim(), points);
                     } catch (Exception error) {
                         Toast.makeText(this, error.getMessage()==null?"ورودی نمودار نامعتبر است":error.getMessage(),
                                 Toast.LENGTH_LONG).show();
                     }
-                }).setNegativeButton("انصراف", null).show();
+                }));
+        graphDialog.show();
     }
 
     private void showInteractiveGraph(String expressionText, List<GraphSampler.Point> points) {
