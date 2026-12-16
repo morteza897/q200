@@ -29,12 +29,18 @@ public final class CalculatorWorkbench {
     public static Matrix transpose(Matrix value) { return value.transpose(); }
     public static BigDecimal determinant(Matrix value) { return value.determinant(); }
     public static Matrix inverse(Matrix value) { return value.inverse(); }
+    public static Matrix scaleMatrix(Matrix value, BigDecimal factor) { return value.scale(factor); }
+    public static Matrix identityMatrix(int size) { return Matrix.identity(size); }
+    public static BigDecimal matrixTrace(Matrix value) { return value.trace(); }
 
     public static ComplexNumber addComplex(ComplexNumber a, ComplexNumber b) { return a.add(b); }
     public static ComplexNumber subtractComplex(ComplexNumber a, ComplexNumber b) { return a.subtract(b); }
     public static ComplexNumber multiplyComplex(ComplexNumber a, ComplexNumber b) { return a.multiply(b); }
     public static ComplexNumber divideComplex(ComplexNumber a, ComplexNumber b) { return a.divide(b); }
+    public static ComplexNumber conjugateComplex(ComplexNumber value) { return value.conjugate(); }
+    public static BigDecimal complexMagnitude(ComplexNumber value) { return value.magnitude(); }
 
+    public static Polynomial subtractPolynomials(Polynomial a, Polynomial b) { return a.subtract(b); }
     public static Polynomial derivative(Polynomial polynomial) { return polynomial.derivative(); }
     public static Polynomial antiderivative(Polynomial polynomial) {
         return polynomial.antiderivative(BigDecimal.ZERO);
