@@ -61,6 +61,26 @@ public final class Matrix {
         for(int r=0;r<rows;r++) for(int c=0;c<columns;c++) out[c][r]=values[r][c];
         return new Matrix(out);
     }
+    public Matrix scale(BigDecimal factor) {
+        if (factor == null) throw new IllegalArgumentException("ضریب اسکالر الزامی است");
+        BigDecimal[][] out = new BigDecimal[rows][columns];
+        for (int r=0;r<rows;r++) for (int c=0;c<columns;c++)
+            out[r][c] = values[r][c].multiply(factor, ExpressionEngine.MC);
+        return new Matrix(out);
+    }
+    public BigDecimal trace() {
+        requireSquare();
+        BigDecimal sum = BigDecimal.ZERO;
+        for (int i=0;i<rows;i++) sum = sum.add(values[i][i], ExpressionEngine.MC);
+        return sum;
+    }
+    public static Matrix identity(int size) {
+        if (size < 1 || size > 100) throw new IllegalArgumentException("اندازه ماتریس همانی باید بین 1 و 100 باشد");
+        BigDecimal[][] out = new BigDecimal[size][size];
+        for (int r=0;r<size;r++) for (int c=0;c<size;c++)
+            out[r][c] = r == c ? BigDecimal.ONE : BigDecimal.ZERO;
+        return new Matrix(out);
+    }
     public BigDecimal determinant() {
         requireSquare();
         BigDecimal[][] a = copy();
