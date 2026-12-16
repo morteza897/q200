@@ -129,7 +129,7 @@ public final class FractionExpressionEngine {
         }
         if (peekName("sqrt") || peekName("cbrt") || peekName("fourthroot")) {
             int degree;
-            if (peekName("fourthroot")) { readName(9); degree = 4; }
+            if (peekName("fourthroot")) { readName(10); degree = 4; }
             else if (peekName("cbrt")) { readName(4); degree = 3; }
             else { readName(4); degree = 2; }
             if (!take('(')) fail("بعد از نام جذر پرانتز باز لازم است");
@@ -188,7 +188,7 @@ public final class FractionExpressionEngine {
         return c == '(' || c == '√' || c == '∛' || c == '∜' || Character.isDigit(c) || c == '.'
                 || (pos + 4 <= input.length() && (input.regionMatches(true, pos, "sqrt", 0, 4)
                 || input.regionMatches(true, pos, "cbrt", 0, 4)))
-                || (pos + 9 <= input.length() && input.regionMatches(true, pos, "fourthroot", 0, 9));
+                || (pos + 10 <= input.length() && input.regionMatches(true, pos, "fourthroot", 0, 10));
     }
 
     private boolean peekName(String name) {
