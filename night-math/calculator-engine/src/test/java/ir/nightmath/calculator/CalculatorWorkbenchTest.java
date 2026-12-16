@@ -141,7 +141,7 @@ public class CalculatorWorkbenchTest {
 
     @Test public void planeAndSolidGeometryFormulasAreAvailableOffline() {
         assertEquals(0, CalculatorWorkbench.circleArea(new BigDecimal("2"))
-                .compareTo(new BigDecimal("12.56637061435917295384721367063801")));
+                .compareTo(new BigDecimal("12.56637061435917295385057353311801")));
         assertEquals(0, CalculatorWorkbench.rectangleArea(new BigDecimal("3"), new BigDecimal("4"))
                 .compareTo(new BigDecimal("12")));
         assertEquals(0, CalculatorWorkbench.triangleAreaHeron(new BigDecimal("3"),
@@ -151,7 +151,7 @@ public class CalculatorWorkbenchTest {
         assertEquals(0, CalculatorWorkbench.cuboidVolume(new BigDecimal("2"),
                 new BigDecimal("3"), new BigDecimal("4")).compareTo(new BigDecimal("24")));
         assertEquals(0, CalculatorWorkbench.cylinderVolume(new BigDecimal("2"),
-                new BigDecimal("3")).compareTo(new BigDecimal("37.69911184307751886154164101191403")));
+                new BigDecimal("3")).compareTo(new BigDecimal("37.69911184307751886155172059935404")));
         assertEquals(0, CalculatorWorkbench.regularPolygonInteriorAngleSum(5)
                 .compareTo(new BigDecimal("540")));
     }
