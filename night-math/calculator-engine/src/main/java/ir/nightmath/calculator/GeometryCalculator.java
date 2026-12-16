@@ -16,7 +16,7 @@ public final class GeometryCalculator {
 
     public static BigDecimal circleArea(BigDecimal radius) {
         nonNegative(radius, "شعاع");
-        return PI.multiply(radius, MC).multiply(radius, MC);
+        return PI.multiply(radius.multiply(radius, MC), MC);
     }
     public static BigDecimal circleCircumference(BigDecimal radius) {
         nonNegative(radius, "شعاع");
