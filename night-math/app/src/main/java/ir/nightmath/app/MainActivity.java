@@ -240,6 +240,10 @@ public final class MainActivity extends Activity {
             expression.getText().replace(Math.min(start,end), Math.max(start,end), "");
             return;
         }
+        if ("کسر".equals(key) || "توان".equals(key) || "رادیکال".equals(key)) {
+            showStructuredComposer(key);
+            return;
+        }
         String insertion = key;
         int cursorOffset = key.length();
         if ("ANS".equals(key)) {
@@ -256,11 +260,65 @@ public final class MainActivity extends Activity {
             insertion = "x";
             cursorOffset = 1;
         }
-        if ("کسر".equals(key)) { insertion = "()/()"; cursorOffset = 1; }
-        else if ("توان".equals(key)) { insertion = "^()"; cursorOffset = 2; }
-        else if ("رادیکال".equals(key)) { insertion = "√()"; cursorOffset = 2; }
         expression.getText().replace(Math.min(start,end), Math.max(start,end), insertion);
         expression.setSelection(Math.min(expression.getText().length(), Math.min(start,end) + cursorOffset));
+    }
+
+    private void showStructuredComposer(String kind) {
+        final boolean fraction = "کسر".equals(kind);
+        final boolean power = "توان".equals(kind);
+        final LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(4), dp(12), dp(4));
+        final EditText first = new EditText(this);
+        first.setSingleLine(true);
+        first.setTextSize(18);
+        first.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        final EditText second = new EditText(this);
+        second.setSingleLine(true);
+        second.setTextSize(18);
+        second.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        if (fraction) {
+            first.setHint("صورت کسر");
+            second.setHint("مخرج کسر");
+            panel.addView(first, matchWrap());
+            TextView bar = new TextView(this);
+            bar.setText("────────────");
+            bar.setTextColor(Color.rgb(205,170,255));
+            bar.setGravity(Gravity.CENTER);
+            panel.addView(bar, matchWrap());
+            panel.addView(second, matchWrap());
+        } else if (power) {
+            first.setHint("پایه");
+            second.setHint("توان");
+            panel.addView(first, matchWrap());
+            panel.addView(second, matchWrap());
+        } else {
+            first.setHint("عبارت زیر رادیکال");
+            panel.addView(first, matchWrap());
+        }
+        String title = fraction ? "ساخت کسر" : power ? "ساخت توان" : "ساخت رادیکال";
+        new AlertDialog.Builder(this).setTitle(title).setView(panel)
+                .setPositiveButton("درج در عبارت", (dialog, which) -> {
+                    String a = first.getText().toString().trim();
+                    String b = second.getText().toString().trim();
+                    if (a.isEmpty() || (fraction && b.isEmpty()) || (power && b.isEmpty())) {
+                        Toast.makeText(this, "همه قسمت‌های لازم را پر کن", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String template = fraction
+                            ? "((" + a + ")/(" + b + "))"
+                            : power ? "((" + a + ")^(" + b + "))" : "√(" + a + ")";
+                    int start = Math.max(expression.getSelectionStart(), 0);
+                    int end = Math.max(expression.getSelectionEnd(), 0);
+                    int from = Math.min(start, end);
+                    expression.getText().replace(from, Math.max(start, end), template);
+                    expression.setSelection(Math.min(expression.length(), from + template.length()));
+                }).setNegativeButton("لغو", null).show();
     }
 
     private void updateVariableButton(Button button) {
