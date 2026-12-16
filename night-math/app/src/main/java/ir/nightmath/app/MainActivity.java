@@ -20,10 +20,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-import ir.nightmath.calculator.CalculationResult;
-import ir.nightmath.calculator.ExpressionEngine;
-import ir.nightmath.calculator.FractionExpressionEngine;
-import ir.nightmath.calculator.RationalNumber;
+import ir.nightmath.calculator.*;
 
 /** Native offline calculator shell with local-only settings and history. */
 public final class MainActivity extends Activity {
@@ -113,7 +110,8 @@ public final class MainActivity extends Activity {
         String[][] keys = {
             {"7","8","9","÷"}, {"4","5","6","×"}, {"1","2","3","−"},
             {"0",".","(",")"}, {"+","^","√","!"}, {"π","sin(","cos(","tan("},
-            {"ln(","log(","⌫","پاک"}
+            {"ln(","log(","⌫","پاک"},
+            {"کسر","توان","رادیکال","%"}
         };
         for (String[] row : keys) {
             LinearLayout line = new LinearLayout(this);
