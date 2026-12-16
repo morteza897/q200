@@ -16,7 +16,6 @@ public final class RadicalCalculator {
             return nthRoot(value.negate(), degree, context).negate();
         }
         if (value.signum() == 0) return BigDecimal.ZERO;
-        if (degree == 2) return value.sqrt(context);
         int decimalExponent = value.precision() - value.scale() - 1;
         BigDecimal guess = BigDecimal.ONE.scaleByPowerOfTen(Math.floorDiv(decimalExponent, degree));
         BigDecimal n = BigDecimal.valueOf(degree);
