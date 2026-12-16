@@ -11,18 +11,15 @@ android {
         versionCode 1
         versionName '0.1.0'
     }
-    flavorDimensions += 'grade'
-    productFlavors {
-        grade7 { dimension 'grade'; applicationIdSuffix '.grade7'; resValue 'string', 'app_name', 'NIGHT MATH 7' }
-        grade8 { dimension 'grade'; applicationIdSuffix '.grade8'; resValue 'string', 'app_name', 'NIGHT MATH 8' }
-        grade9 { dimension 'grade'; applicationIdSuffix '.grade9'; resValue 'string', 'app_name', 'NIGHT MATH 9' }
-        grade10 { dimension 'grade'; applicationIdSuffix '.grade10'; resValue 'string', 'app_name', 'NIGHT MATH 10' }
-        grade11 { dimension 'grade'; applicationIdSuffix '.grade11'; resValue 'string', 'app_name', 'NIGHT MATH 11' }
-        grade12 { dimension 'grade'; applicationIdSuffix '.grade12'; resValue 'string', 'app_name', 'NIGHT MATH 12' }
-    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
 }
 dependencies { implementation project(':calculator-engine') }
+
+dependencies {
+    implementation project(':calculator-engine')
+    // Bundled on-device OCR model: no network download at runtime.
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}
