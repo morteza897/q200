@@ -695,15 +695,15 @@ public final class MainActivity extends Activity {
                         promptTool("ورود ماتریس", "سطرها با ; و درایه‌ها با , جدا شوند؛ مثال: 1,2;3,4",
                                 input -> {
                                     Matrix m = parseMatrix(input);
-                                    StringBuilder out = new StringBuilder("ماتریس:\\n")
+                                    StringBuilder out = new StringBuilder("ماتریس:\n")
                                             .append(matrixText(m))
-                                            .append("\\nترانهاده:\\n").append(matrixText(m.transpose()));
+                                            .append("\nترانهاده:\n").append(matrixText(m.transpose()));
                                     if (m.getRowCount() == m.getColumnCount()) {
-                                        out.append("\\nرد: ").append(m.trace())
-                                           .append("\\nدترمینان: ").append(m.determinant());
-                                        try { out.append("\\nوارون:\\n").append(matrixText(m.inverse())); }
-                                        catch (ArithmeticException ex) { out.append("\\nماتریس وارون‌پذیر نیست."); }
-                                    } else out.append("\\nرد، دترمینان و وارون فقط برای ماتریس مربعی تعریف می‌شوند.");
+                                        out.append("\nرد: ").append(m.trace())
+                                           .append("\nدترمینان: ").append(m.determinant());
+                                        try { out.append("\nوارون:\n").append(matrixText(m.inverse())); }
+                                        catch (ArithmeticException ex) { out.append("\nماتریس وارون‌پذیر نیست."); }
+                                    } else out.append("\nرد، دترمینان و وارون فقط برای ماتریس مربعی تعریف می‌شوند.");
                                     return out.toString();
                                 });
                     } else if (which == 1) {
@@ -713,9 +713,9 @@ public final class MainActivity extends Activity {
                                     if (separator < 0) throw new IllegalArgumentException("دو ماتریس را با || جدا کن");
                                     Matrix a = parseMatrix(input.substring(0, separator));
                                     Matrix b = parseMatrix(input.substring(separator + 2));
-                                    return "جمع:\\n" + matrixText(a.add(b))
-                                            + "\\nتفریق:\\n" + matrixText(a.subtract(b))
-                                            + "\\nضرب:\\n" + matrixText(a.multiply(b));
+                                    return "جمع:\n" + matrixText(a.add(b))
+                                            + "\nتفریق:\n" + matrixText(a.subtract(b))
+                                            + "\nضرب:\n" + matrixText(a.multiply(b));
                                 });
                     } else {
                         promptTool("ضرب اسکالر ماتریس", "ماتریس || عدد؛ مثال: 1,2;3,4 || 3",
@@ -724,7 +724,7 @@ public final class MainActivity extends Activity {
                                     if (separator < 0) throw new IllegalArgumentException("ماتریس و عدد را با || جدا کن");
                                     Matrix m = parseMatrix(input.substring(0, separator));
                                     BigDecimal scalar = parseDecimal(input.substring(separator + 2).trim());
-                                    return "نتیجه:\\n" + matrixText(m.scale(scalar));
+                                    return "نتیجه:\n" + matrixText(m.scale(scalar));
                                 });
                     }
                 }).setNegativeButton("بازگشت", null).show();
@@ -748,12 +748,12 @@ public final class MainActivity extends Activity {
                                 parseDecimal(ai.getText().toString()));
                         ComplexNumber b = new ComplexNumber(parseDecimal(br.getText().toString()),
                                 parseDecimal(bi.getText().toString()));
-                        String result = "عدد اول: " + a + "\\nعدد دوم: " + b
-                                + "\\nجمع: " + a.add(b) + "\\nتفریق: " + a.subtract(b)
-                                + "\\nضرب: " + a.multiply(b) + "\\nتقسیم: " + a.divide(b)
-                                + "\\nمزدوج عدد اول: " + a.conjugate()
-                                + "\\nاندازه عدد اول: " + a.magnitude()
-                                + "\\nاندازه عدد دوم: " + b.magnitude();
+                        String result = "عدد اول: " + a + "\nعدد دوم: " + b
+                                + "\nجمع: " + a.add(b) + "\nتفریق: " + a.subtract(b)
+                                + "\nضرب: " + a.multiply(b) + "\nتقسیم: " + a.divide(b)
+                                + "\nمزدوج عدد اول: " + a.conjugate()
+                                + "\nاندازه عدد اول: " + a.magnitude()
+                                + "\nاندازه عدد دوم: " + b.magnitude();
                         showToolResult(result);
                     } catch (Exception error) {
                         Toast.makeText(this, error.getMessage() == null ? "ورودی نامعتبر است" : error.getMessage(),
