@@ -16,8 +16,6 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 }
-dependencies { implementation project(':calculator-engine') }
-
 dependencies {
     implementation project(':calculator-engine')
     // Bundled on-device OCR model: no network download at runtime.
