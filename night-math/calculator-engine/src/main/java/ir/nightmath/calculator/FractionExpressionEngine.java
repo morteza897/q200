@@ -127,12 +127,15 @@ public final class FractionExpressionEngine {
             if (!take(')')) fail("پرانتز بسته نشده است");
             return v;
         }
-        if (peekName("sqrt")) {
-            readName();
-            if (!take('(')) fail("بعد از sqrt پرانتز باز لازم است");
+        if (peekName("sqrt") || peekName("cbrt") || peekName("fourthroot")) {
+            int degree;
+            if (peekName("fourthroot")) { readName(9); degree = 4; }
+            else if (peekName("cbrt")) { readName(4); degree = 3; }
+            else { readName(4); degree = 2; }
+            if (!take('(')) fail("بعد از نام جذر پرانتز باز لازم است");
             RationalNumber v = parseExpression();
             if (!take(')')) fail("پرانتز جذر بسته نشده است");
-            return exactNthRoot(v, 2);
+            return exactNthRoot(v, degree);
         }
         int start = pos;
         boolean dot = false;
@@ -183,7 +186,9 @@ public final class FractionExpressionEngine {
         if (pos >= input.length()) return false;
         char c = input.charAt(pos);
         return c == '(' || c == '√' || c == '∛' || c == '∜' || Character.isDigit(c) || c == '.'
-                || (pos + 4 <= input.length() && input.regionMatches(true, pos, "sqrt", 0, 4));
+                || (pos + 4 <= input.length() && (input.regionMatches(true, pos, "sqrt", 0, 4)
+                || input.regionMatches(true, pos, "cbrt", 0, 4)))
+                || (pos + 9 <= input.length() && input.regionMatches(true, pos, "fourthroot", 0, 9));
     }
 
     private boolean peekName(String name) {
@@ -191,7 +196,7 @@ public final class FractionExpressionEngine {
                 && input.regionMatches(true, pos, name, 0, name.length());
     }
 
-    private void readName() { pos += 4; }
+    private void readName(int length) { pos += length; }
 
     private String normalize(String s) {
         StringBuilder out = new StringBuilder();
