@@ -210,9 +210,10 @@ public final class MainActivity extends Activity {
             {"sin(","cos(","tan(","log("},
             {"asin(","acos(","atan(","ln("},
             {"abs(","exp(","floor(","ceil("},
-            {"round(","cbrt(","fourthroot(","پاک"},
-            {"x","π","e","⌫"},
-            {"کسر","توان","رادیکال","ANS"}
+            {"round(","root(",";","پاک"},
+            {"cbrt(","fourthroot(","x","⌫"},
+            {"π","e","کسر","توان"},
+            {"رادیکال","ANS","=","پاک"}
         };
         for (String[] row : keys) {
             LinearLayout line = new LinearLayout(this);
