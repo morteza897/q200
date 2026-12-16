@@ -114,6 +114,7 @@ public class CalculatorWorkbenchTest {
         assertEquals("1.5", engine.evaluate("50%+1").toPlainString());
         assertEquals("1/2", new FractionExpressionEngine().evaluate("50%").toString());
         assertEquals("1/4", new FractionExpressionEngine().evaluate("25%").toString());
+        assertEquals("2", new FractionExpressionEngine().evaluate("17%5").toString());
     }
 
     @Test public void scientificFunctionsAndStoredVariablesEvaluate() {
