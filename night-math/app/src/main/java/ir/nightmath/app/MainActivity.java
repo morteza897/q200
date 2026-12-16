@@ -144,7 +144,7 @@ public final class MainActivity extends Activity {
             {"4","5","6","×"},
             {"1","2","3","−"},
             {"0",".","(",")"},
-            {"□/□","√(","^2","!"},
+            {"□/□","مخرج","√(","!"},
             {"+","−","^","%"},
             {"π","e","Ans","√("},
             {"sin(","cos(","tan(","ln("},
@@ -214,9 +214,19 @@ public final class MainActivity extends Activity {
             expression.setSelection(Math.min(expression.getText().length(), Math.min(start,end) + 1));
             return;
         }
+        if ("مخرج".equals(key)) {
+            expression.setSelection(Math.min(expression.getText().length(), Math.min(start,end) + 2));
+            return;
+        }
         if ("⌫".equals(key)) {
-            if (start == end && start > 0) start--;
+            if (start == end && start > 0) {
+                String before = expression.getText().subSequence(0,start).toString();
+                String[] tokens = {"asin(","acos(","atan(","sqrt(","floor(","ceil(","round(","sin(","cos(","tan(","abs(","exp(","log(","ln(","Ans","pi"};
+                for (String token : tokens) if (before.endsWith(token)) { start -= token.length(); break; }
+                if (start == Math.max(expression.getSelectionStart(),0)) start--;
+            }
             expression.getText().replace(Math.min(start,end), Math.max(start,end), "");
+            expression.setSelection(Math.min(start,expression.getText().length()));
             return;
         }
         String insertion = "Ans".equals(key)
