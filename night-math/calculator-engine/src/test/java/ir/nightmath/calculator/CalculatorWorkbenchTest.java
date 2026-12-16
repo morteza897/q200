@@ -40,6 +40,23 @@ public class CalculatorWorkbenchTest {
         assertEquals(0.0, points.get(1).getY(), 0.000001);
     }
 
+    @Test public void parserHandlesPersianDigitsImplicitMultiplicationAndRadicals() {
+        ExpressionEngine engine = new ExpressionEngine();
+        assertEquals("14", engine.evaluate("۲(۳+۴)").toPlainString());
+        assertEquals("5", engine.evaluate("√(۲۵)").toPlainString());
+        assertEquals("6", engine.evaluate("2sin(30)", Collections.<String, BigDecimal>emptyMap()).toPlainString());
+    }
+
+    @Test public void exactFractionEngineKeepsResultsReduced() {
+        assertEquals("1/3", CalculatorWorkbench.evaluateExactFraction("(1/6)+(1/6)").toString());
+        assertEquals("9/4", CalculatorWorkbench.evaluateExactFraction("(3/2)^2").toString());
+    }
+
+    @Test(expected = CalculatorException.class)
+    public void divisionByZeroIsRejected() {
+        new ExpressionEngine().evaluate("5/(2-2)");
+    }
+
     @Test public void statisticsAreAvailableOffline() {
         Statistics s = CalculatorWorkbench.statistics(Arrays.asList(
                 new BigDecimal("1"), new BigDecimal("2"), new BigDecimal("2"), new BigDecimal("3")));
