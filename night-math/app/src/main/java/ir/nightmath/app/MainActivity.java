@@ -18,6 +18,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -77,12 +78,14 @@ public final class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(28), dp(18), dp(18));
+        root.setBackgroundColor(Color.rgb(12, 12, 18));
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         scroll.addView(root);
 
         TextView heading = new TextView(this);
         heading.setText(getString(ir.nightmath.app.R.string.app_name));
         heading.setTextSize(25);
+        heading.setTextColor(Color.WHITE);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         heading.setGravity(Gravity.CENTER);
         root.addView(heading, matchWrap());
@@ -92,17 +95,21 @@ public final class MainActivity extends Activity {
         expression.setMinLines(2);
         expression.setTextSize(22);
         expression.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-        expression.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        expression.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
         expression.setImeOptions(EditorInfo.IME_ACTION_DONE);
         expression.setHint("عبارت ریاضی را وارد کن");
         expression.setTextDirection(View.TEXT_DIRECTION_LTR);
+        expression.setTextColor(Color.WHITE);
+        expression.setHintTextColor(Color.rgb(155, 150, 170));
+        expression.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(151, 91, 255)));
         root.addView(expression, matchWrap());
 
         answer = new TextView(this);
         answer.setText("پاسخ");
         answer.setTextSize(26);
+        answer.setTextColor(Color.rgb(197, 165, 255));
         answer.setGravity(Gravity.CENTER);
         answer.setPadding(0, dp(18), 0, dp(18));
         root.addView(answer, matchWrap());
@@ -117,6 +124,9 @@ public final class MainActivity extends Activity {
         fractionButton.setOnClickListener(v -> toggleFractionMode());
         Button history = new Button(this);
         history.setText("تاریخچه");
+        styleButton(angleButton, Color.rgb(43, 35, 61));
+        styleButton(fractionButton, Color.rgb(43, 35, 61));
+        styleButton(history, Color.rgb(43, 35, 61));
         history.setOnClickListener(v -> showHistory());
         tools.addView(angleButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         tools.addView(fractionButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
@@ -124,6 +134,7 @@ public final class MainActivity extends Activity {
         root.addView(tools, matchWrap());
         Button advanced = new Button(this);
         advanced.setText("ابزارهای پیشرفته: معادله، نامعادله، ماتریس، آمار، مشتق و انتگرال");
+        styleButton(advanced, Color.rgb(67, 42, 103));
         advanced.setOnClickListener(v -> showAdvancedTools());
         root.addView(advanced, matchWrap());
 
@@ -147,6 +158,9 @@ public final class MainActivity extends Activity {
                 Button b = new Button(this);
                 b.setText(key);
                 b.setTextSize(15);
+                styleButton(b, ("÷".equals(key) || "×".equals(key) || "−".equals(key)
+                        || "+".equals(key) || "^".equals(key) || "%".equals(key))
+                        ? Color.rgb(83, 49, 130) : Color.rgb(32, 29, 43));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
                 lp.setMargins(dp(2), dp(2), dp(2), dp(2));
                 line.addView(b, lp);
@@ -157,6 +171,7 @@ public final class MainActivity extends Activity {
         Button equals = new Button(this);
         equals.setText("=");
         equals.setTextSize(24);
+        styleButton(equals, Color.rgb(119, 65, 194));
         equals.setOnClickListener(v -> calculate());
         root.addView(equals, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
@@ -518,6 +533,11 @@ public final class MainActivity extends Activity {
             canvas.drawText(String.format(java.util.Locale.US,"%.3g",maxY),dp(3),top+dp(8),paint);
             canvas.drawText(String.format(java.util.Locale.US,"%.3g",minY),dp(3),bottom,paint);
         }
+    }
+
+    private void styleButton(Button button, int backgroundColor) {
+        button.setTextColor(Color.WHITE);
+        button.setBackgroundTintList(ColorStateList.valueOf(backgroundColor));
     }
 
     private LinearLayout.LayoutParams matchWrap() {
