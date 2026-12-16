@@ -169,4 +169,32 @@ public class CalculatorWorkbenchTest {
         assertEquals("7", engine.evaluate("√(49)").toPlainString());
         assertEquals("2", engine.evaluate("((1+3)/(2))").toPlainString());
     }
+    @Test public void cubicAndQuarticRealRootsAreSolvedNumerically() {
+        List<BigDecimal> cubic = EquationSolver.solve(Polynomial.of(-6, 11, -6, 1));
+        assertEquals(3, cubic.size());
+        assertEquals(0, cubic.get(0).subtract(BigDecimal.ONE).abs().compareTo(new BigDecimal("1e-8")) < 0 ? 0 : 1);
+        assertEquals(0, cubic.get(1).subtract(new BigDecimal("2")).abs().compareTo(new BigDecimal("1e-8")) < 0 ? 0 : 1);
+        assertEquals(0, cubic.get(2).subtract(new BigDecimal("3")).abs().compareTo(new BigDecimal("1e-8")) < 0 ? 0 : 1);
+
+        List<BigDecimal> quartic = EquationSolver.solve(Polynomial.of(4, 0, -5, 0, 1));
+        assertEquals(4, quartic.size());
+        assertEquals(-2.0, quartic.get(0).doubleValue(), 1e-8);
+        assertEquals(-1.0, quartic.get(1).doubleValue(), 1e-8);
+        assertEquals(1.0, quartic.get(2).doubleValue(), 1e-8);
+        assertEquals(2.0, quartic.get(3).doubleValue(), 1e-8);
+    }
+
+    @Test public void cubicSolverKeepsRepeatedRealRootsAndRejectsHigherDegrees() {
+        List<BigDecimal> roots = EquationSolver.solve(Polynomial.of(2, -3, 0, 1));
+        assertEquals(2, roots.size());
+        assertEquals(-2.0, roots.get(0).doubleValue(), 1e-8);
+        assertEquals(1.0, roots.get(1).doubleValue(), 1e-8);
+        try {
+            EquationSolver.solve(Polynomial.of(1, 0, 0, 0, 0, 1));
+            fail("degree five must be rejected explicitly");
+        } catch (UnsupportedOperationException expected) {
+            assertTrue(expected.getMessage().contains("چهار"));
+        }
+    }
+
 }
