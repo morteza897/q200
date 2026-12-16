@@ -552,7 +552,8 @@ public final class MainActivity extends Activity {
             "آمار توصیفی",
             "جمع، تفریق و ضرب دو ماتریس",
             "ضرب ماتریس در عدد و رد ماتریس",
-            "جمع و ضرب چندجمله‌ای‌ها"
+            "جمع و ضرب چندجمله‌ای‌ها",
+            "محاسبات هندسه"
         };
         new AlertDialog.Builder(this).setTitle("ابزارهای تخصصی آفلاین")
                 .setItems(tools, (dialog, which) -> {
@@ -700,8 +701,110 @@ public final class MainActivity extends Activity {
                                         + "\nضرب: " + polynomialText(a.multiply(b));
                                 });
                             break;
+                        case 11:
+                            showGeometryTools();
+                            break;
                     }
                 }).setNegativeButton("بستن", null).show();
+    }
+
+
+    private void showGeometryTools() {
+        final String[] shapes = {
+            "دایره: مساحت و محیط",
+            "مستطیل: مساحت و محیط",
+            "مثلث: مساحت با سه ضلع",
+            "قضیه فیثاغورس",
+            "مکعب‌مستطیل: حجم و مساحت کل",
+            "استوانه: حجم و مساحت کل",
+            "کره: حجم و مساحت",
+            "مخروط: حجم و مساحت کل",
+            "ذوزنقه: مساحت",
+            "مجموع زاویه‌های داخلی چندضلعی"
+        };
+        new AlertDialog.Builder(this).setTitle("هندسه آفلاین")
+                .setItems(shapes, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            promptTool("دایره", "شعاع را وارد کن", input -> {
+                                BigDecimal r = parseDecimal(input);
+                                return "مساحت: " + GeometryCalculator.circleArea(r)
+                                        + "\nمحیط: " + GeometryCalculator.circleCircumference(r);
+                            });
+                            break;
+                        case 1:
+                            promptTool("مستطیل", "طول,عرض؛ مثال: 5,3", input -> {
+                                BigDecimal[] v = geometryValues(input, 2);
+                                return "مساحت: " + GeometryCalculator.rectangleArea(v[0],v[1])
+                                        + "\nمحیط: " + GeometryCalculator.rectanglePerimeter(v[0],v[1]);
+                            });
+                            break;
+                        case 2:
+                            promptTool("مساحت مثلث", "سه ضلع را وارد کن: a,b,c؛ مثال: 3,4,5", input -> {
+                                BigDecimal[] v = geometryValues(input, 3);
+                                return "مساحت با فرمول هرون: " + GeometryCalculator.triangleAreaHeron(v[0],v[1],v[2]);
+                            });
+                            break;
+                        case 3:
+                            promptTool("قضیه فیثاغورس", "دو ضلع قائم را وارد کن: a,b؛ مثال: 3,4", input -> {
+                                BigDecimal[] v = geometryValues(input, 2);
+                                return "وتر: " + GeometryCalculator.pythagoreanHypotenuse(v[0],v[1]);
+                            });
+                            break;
+                        case 4:
+                            promptTool("مکعب‌مستطیل", "طول,عرض,ارتفاع؛ مثال: 2,3,4", input -> {
+                                BigDecimal[] v = geometryValues(input, 3);
+                                return "حجم: " + GeometryCalculator.cuboidVolume(v[0],v[1],v[2])
+                                        + "\nمساحت کل: " + GeometryCalculator.cuboidSurfaceArea(v[0],v[1],v[2]);
+                            });
+                            break;
+                        case 5:
+                            promptTool("استوانه", "شعاع,ارتفاع؛ مثال: 2,5", input -> {
+                                BigDecimal[] v = geometryValues(input, 2);
+                                return "حجم: " + GeometryCalculator.cylinderVolume(v[0],v[1])
+                                        + "\nمساحت کل: " + GeometryCalculator.cylinderSurfaceArea(v[0],v[1]);
+                            });
+                            break;
+                        case 6:
+                            promptTool("کره", "شعاع را وارد کن", input -> {
+                                BigDecimal r = parseDecimal(input);
+                                return "حجم: " + GeometryCalculator.sphereVolume(r)
+                                        + "\nمساحت سطح: " + GeometryCalculator.sphereSurfaceArea(r);
+                            });
+                            break;
+                        case 7:
+                            promptTool("مخروط", "شعاع,ارتفاع؛ مثال: 3,4", input -> {
+                                BigDecimal[] v = geometryValues(input, 2);
+                                return "حجم: " + GeometryCalculator.coneVolume(v[0],v[1])
+                                        + "\nمساحت کل: " + GeometryCalculator.coneSurfaceArea(v[0],v[1]);
+                            });
+                            break;
+                        case 8:
+                            promptTool("ذوزنقه", "قاعده اول,قاعده دوم,ارتفاع؛ مثال: 8,4,3", input -> {
+                                BigDecimal[] v = geometryValues(input, 3);
+                                return "مساحت: " + GeometryCalculator.trapezoidArea(v[0],v[1],v[2]);
+                            });
+                            break;
+                        case 9:
+                            promptTool("چندضلعی منتظم", "تعداد ضلع‌ها؛ مثال: 5", input -> {
+                                int sides = Integer.parseInt(input.trim());
+                                BigDecimal sum = GeometryCalculator.regularPolygonInteriorAngleSum(sides);
+                                return "مجموع زاویه‌های داخلی: " + sum + " درجه"
+                                        + "\nاندازه هر زاویه (در چندضلعی منتظم): "
+                                        + sum.divide(BigDecimal.valueOf(sides), ExpressionEngine.MC);
+                            });
+                            break;
+                    }
+                }).setNegativeButton("بستن", null).show();
+    }
+
+    private BigDecimal[] geometryValues(String input, int expected) {
+        String[] parts = input.trim().split(",");
+        if (parts.length != expected)
+            throw new IllegalArgumentException("دقیقاً " + expected + " عدد را با , جدا کن");
+        BigDecimal[] values = new BigDecimal[expected];
+        for (int i=0;i<expected;i++) values[i] = parseDecimal(parts[i].trim());
+        return values;
     }
 
     private void promptGraphTool() {
