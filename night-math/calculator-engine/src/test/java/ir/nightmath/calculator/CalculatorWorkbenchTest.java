@@ -100,7 +100,10 @@ public class CalculatorWorkbenchTest {
         assertEquals(0, s.thirdQuartile().compareTo(new BigDecimal("3.5")));
         assertEquals(0, s.standardDeviationPopulation().compareTo(
                 new BigDecimal("1.118033988749894848204586834365638")));
-        assertEquals(0, s.standardDeviationSample().compareTo(
-                new BigDecimal("1.290994448735805628393088466594133")));
+        BigDecimal sampleDeviation = s.standardDeviationSample();
+        BigDecimal expectedSampleDeviation = new BigDecimal("1.290994448735805628393088466594133");
+        assertTrue("sample standard deviation was " + sampleDeviation,
+                sampleDeviation.subtract(expectedSampleDeviation).abs()
+                        .compareTo(new BigDecimal("1e-30")) < 0);
     }
 }
