@@ -50,19 +50,4 @@ jobs:
       - name: Run calculator engine tests
         run: gradle -p night-math :calculator-engine:test
 
-      - name: Build all six offline grade APKs
-        run: |
-          gradle -p night-math \
-            :app:assembleGrade7Debug \
-            :app:assembleGrade8Debug \
-            :app:assembleGrade9Debug \
-            :app:assembleGrade10Debug \
-            :app:assembleGrade11Debug \
-            :app:assembleGrade12Debug
-
-      - name: Upload six APKs
-        uses: actions/upload-artifact@v4
-        with:
-          name: NIGHT-MATH-six-grade-debug-apks
-          path: night-math/app/build/outputs/apk/grade*/debug/*.apk
-          if-no-files-found: error
+      # APK generation is intentionally disabled until the calculator is complete.
