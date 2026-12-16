@@ -54,6 +54,7 @@ public final class MainActivity extends Activity {
     private Button fractionButton;
     private SharedPreferences localStore;
     private BigDecimal lastAnswer;
+    private String lastAnswerExact;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -61,6 +62,7 @@ public final class MainActivity extends Activity {
         degrees = localStore.getBoolean("degrees", false);
         exactFractionMode = localStore.getBoolean("exact_fraction", false);
         String savedAnswer = localStore.getString("last_answer", null);
+        lastAnswerExact = localStore.getString("last_answer_exact", savedAnswer);
         if (savedAnswer != null) {
             try { lastAnswer = new BigDecimal(savedAnswer); }
             catch (NumberFormatException ignored) { lastAnswer = null; }
@@ -188,10 +190,6 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, "هنوز پاسخی برای استفاده وجود ندارد", Toast.LENGTH_SHORT).show();
             return;
         }
-        if ("Ans".equals(key) && exactFractionMode) {
-            Toast.makeText(this, "حافظه پاسخ در حالت کسر دقیق در دسترس نیست", Toast.LENGTH_SHORT).show();
-            return;
-        }
         int start = Math.max(expression.getSelectionStart(), 0);
         int end = Math.max(expression.getSelectionEnd(), 0);
         if ("□/□".equals(key)) {
@@ -205,8 +203,11 @@ public final class MainActivity extends Activity {
             expression.getText().replace(Math.min(start,end), Math.max(start,end), "");
             return;
         }
-        expression.getText().replace(Math.min(start,end), Math.max(start,end), key);
-        expression.setSelection(Math.min(expression.getText().length(), Math.max(start,end) + key.length()));
+        String insertion = "Ans".equals(key)
+                ? (exactFractionMode && lastAnswerExact != null ? lastAnswerExact : lastAnswer.toPlainString())
+                : key;
+        expression.getText().replace(Math.min(start,end), Math.max(start,end), insertion);
+        expression.setSelection(Math.min(expression.getText().length(), Math.max(start,end) + insertion.length()));
     }
 
     private void calculate() {
@@ -216,7 +217,9 @@ public final class MainActivity extends Activity {
                 RationalNumber result = new FractionExpressionEngine().evaluate(entered);
                 answer.setText(result.toString());
                 lastAnswer = result.toBigDecimal(ExpressionEngine.MC);
-                localStore.edit().putString("last_answer", lastAnswer.toPlainString()).apply();
+                lastAnswerExact = result.toString();
+                localStore.edit().putString("last_answer", lastAnswer.toPlainString())
+                        .putString("last_answer_exact", lastAnswerExact).apply();
                 saveHistory(entered, result.toString());
             } else {
                 Map<String, BigDecimal> variables = new HashMap<>();
@@ -224,7 +227,9 @@ public final class MainActivity extends Activity {
                 CalculationResult result = engine.evaluate(entered, variables);
                 answer.setText(result.toPlainString());
                 lastAnswer = result.getValue();
-                localStore.edit().putString("last_answer", lastAnswer.toPlainString()).apply();
+                lastAnswerExact = lastAnswer.toPlainString();
+                localStore.edit().putString("last_answer", lastAnswer.toPlainString())
+                        .putString("last_answer_exact", lastAnswerExact).apply();
                 saveHistory(entered, result.toPlainString());
             }
         } catch (RuntimeException error) {
