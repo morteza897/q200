@@ -1183,16 +1183,21 @@ public final class MainActivity extends Activity {
         field.setMinLines(2);
         field.setTextSize(17);
         field.setHint(hint);
-        new AlertDialog.Builder(this).setTitle(title).setView(field)
-                .setPositiveButton("محاسبه", (dialog, which) -> {
+        final AlertDialog toolDialog = new AlertDialog.Builder(this).setTitle(title).setView(field)
+                .setPositiveButton("محاسبه", null)
+                .setNegativeButton("انصراف", null).create();
+        toolDialog.setOnShowListener(ignored -> toolDialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(button -> {
                     try {
-                        String result=action.run(field.getText().toString().trim());
+                        String result = action.run(field.getText().toString().trim());
+                        toolDialog.dismiss();
                         showToolResult(result);
                     } catch (Exception error) {
                         Toast.makeText(this, error.getMessage()==null?"ورودی نامعتبر است":error.getMessage(),
                                 Toast.LENGTH_LONG).show();
                     }
-                }).setNegativeButton("انصراف",null).show();
+                }));
+        toolDialog.show();
     }
 
     private Matrix parseMatrix(String input) {
