@@ -212,8 +212,8 @@ public final class MainActivity extends Activity {
             {"abs(","exp(","floor(","ceil("},
             {"round(","root(",";","پاک"},
             {"cbrt(","fourthroot(","x","⌫"},
-            {"π","e","کسر","توان"},
-            {"رادیکال","ANS","=","پاک"}
+            {"π","e","x","⌫"},
+            {"کسر","توان","رادیکال","ANS"}
         };
         for (String[] row : keys) {
             LinearLayout line = new LinearLayout(this);
