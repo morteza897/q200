@@ -3,6 +3,7 @@ package ir.nightmath.calculator;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.math.BigInteger;
 import java.util.Locale;
 import java.util.Map;
 import java.util.HashMap;
@@ -269,7 +270,7 @@ public final class ExpressionEngine {
         skipSpaces();
         if (pos >= input.length()) return false;
         char c = input.charAt(pos);
-        return c == '(' || c == '√' || c == '.' || Character.isDigit(c) || Character.isLetter(c);
+        return c == '(' || c == '√' || c == '∛' || c == '∜' || c == '.' || Character.isDigit(c) || Character.isLetter(c);
     }
 
     private BigDecimal parseNumber() {
