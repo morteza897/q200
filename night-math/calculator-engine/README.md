@@ -47,5 +47,12 @@ String answer = result.toPlainString();
 - Polynomial evaluation, addition/multiplication, symbolic polynomial derivative and antiderivative, and real roots for degree 1–2.
 - Linear/quadratic equation solving and descriptive statistics (mean, median, mode, range, population/sample variance).
 
-- Exact fraction-expression evaluation with rational parentheses, decimal-to-rational conversion, and integer powers (for example `(1/2)/(1/3)` returns `3/2`).
+- Exact fraction-expression evaluation with rational parentheses, decimal-to-rational conversion, implicit multiplication, integer powers, factorials, and exact square roots of rational perfect squares (for example `(1/2)/(1/3)` returns `3/2` and `√(9/16)` returns `3/4`).
 - Numerical derivative (central differences), definite integral (composite Simpson rule), and bisection root-finding for local functions. Numerical methods are approximations and require valid finite intervals/functions.
+
+
+## رفتار حالت کسر دقیق
+- دکمهٔ کسر، قالب `() / ()` را در ورودی می‌گذارد تا صورت و مخرج جداگانه تکمیل شوند.
+- رادیکال‌های دارای جواب کسری دقیق، مانند `√(9/16)`، دقیق محاسبه می‌شوند.
+- رادیکال‌های گنگ مانند `√2` در حالت کسر دقیق پذیرفته نمی‌شوند؛ برای آن‌ها حالت اعشاری را انتخاب کنید.
+- ضرب ضمنی مانند `2(1+2)` و حافظهٔ Ans در حالت کسر دقیق نیز پشتیبانی می‌شود.
