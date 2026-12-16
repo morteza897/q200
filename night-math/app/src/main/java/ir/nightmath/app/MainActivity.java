@@ -813,7 +813,7 @@ public final class MainActivity extends Activity {
         field.setSingleLine(false);
         field.setMinLines(2);
         field.setTextSize(17);
-        field.setHint("عبارت;xکمینه;xبیشینه;تعداد نمونه؛ مثال: x^2;-2;2;101");
+        field.setHint("عبارت;xکمینه;xبیشینه;تعداد نمونه؛ مثال: x^2;-2;2;301");
         new AlertDialog.Builder(this).setTitle("رسم نمودار آفلاین").setView(field)
                 .setPositiveButton("رسم نمودار", (dialog, which) -> {
                     try {
@@ -823,9 +823,7 @@ public final class MainActivity extends Activity {
                         List<GraphSampler.Point> points = CalculatorWorkbench.graph(engine,
                                 parts[0].trim(), parseDecimal(parts[1].trim()).doubleValue(),
                                 parseDecimal(parts[2].trim()).doubleValue(), Integer.parseInt(parts[3].trim()));
-                        new AlertDialog.Builder(this).setTitle("نمودار تابع")
-                                .setView(new FunctionGraphView(points))
-                                .setPositiveButton("بستن", null).show();
+                        showInteractiveGraph(parts[0].trim(), points);
                     } catch (Exception error) {
                         Toast.makeText(this, error.getMessage()==null?"ورودی نمودار نامعتبر است":error.getMessage(),
                                 Toast.LENGTH_LONG).show();
@@ -833,16 +831,71 @@ public final class MainActivity extends Activity {
                 }).setNegativeButton("انصراف", null).show();
     }
 
+    private void showInteractiveGraph(String expressionText, List<GraphSampler.Point> points) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(8), dp(6), dp(8), dp(4));
+        TextView formula = new TextView(this);
+        formula.setText("f(x) = " + expressionText + "    •    لمس: مختصات | کشیدن: جابه‌جایی | دو انگشت: بزرگ‌نمایی");
+        formula.setTextColor(Color.rgb(205, 180, 235));
+        formula.setTextSize(12);
+        formula.setPadding(dp(4), dp(4), dp(4), dp(8));
+        panel.addView(formula, matchWrap());
+
+        final TextView coordinate = new TextView(this);
+        coordinate.setText("برای دیدن مختصات، روی نمودار لمس کن");
+        coordinate.setTextColor(Color.WHITE);
+        coordinate.setTextSize(13);
+        coordinate.setPadding(dp(8), dp(8), dp(8), dp(8));
+        panel.addView(coordinate, matchWrap());
+
+        final FunctionGraphView graph = new FunctionGraphView(points,
+                value -> coordinate.setText(value));
+        LinearLayout.LayoutParams graphParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(360));
+        panel.addView(graph, graphParams);
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        String[] labels = {"＋ بزرگ‌نمایی", "− کوچک‌نمایی", "بازنشانی"};
+        for (int i=0;i<labels.length;i++) {
+            final int action = i;
+            Button button = new Button(this);
+            button.setText(labels[i]);
+            button.setTextSize(12);
+            styleButton(button, i==2);
+            button.setOnClickListener(v -> {
+                if (action==0) graph.zoom(1.35f);
+                else if (action==1) graph.zoom(1f/1.35f);
+                else graph.resetView();
+            });
+            controls.addView(button, new LinearLayout.LayoutParams(0, dp(46), 1f));
+        }
+        panel.addView(controls, matchWrap());
+        new AlertDialog.Builder(this).setTitle("نمودار تعاملی تابع")
+                .setView(panel).setPositiveButton("بستن", null).show();
+    }
+
     private final class FunctionGraphView extends View {
         private final List<GraphSampler.Point> points;
+        private final java.util.function.Consumer<String> coordinateListener;
         private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint axisPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint curvePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint markerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private double minX, maxX, minY, maxY;
+        private double initialMinX, initialMaxX, initialMinY, initialMaxY;
+        private double selectedX = Double.NaN, selectedY = Double.NaN;
+        private float lastTouchX, lastTouchY, downX, downY;
+        private boolean moved;
+        private final android.view.ScaleGestureDetector scaleDetector;
 
-        FunctionGraphView(List<GraphSampler.Point> points) {
+        FunctionGraphView(List<GraphSampler.Point> points,
+                          java.util.function.Consumer<String> coordinateListener) {
             super(MainActivity.this);
             this.points = points;
+            this.coordinateListener = coordinateListener;
             setMinimumHeight(dp(280));
             gridPaint.setColor(Color.rgb(54, 46, 68));
             gridPaint.setStrokeWidth(dp(1));
@@ -854,57 +907,170 @@ public final class MainActivity extends Activity {
             curvePaint.setStrokeCap(Paint.Cap.ROUND);
             curvePaint.setStrokeJoin(Paint.Join.ROUND);
             labelPaint.setColor(Color.rgb(190, 180, 205));
-            labelPaint.setTextSize(dp(11));
+            labelPaint.setTextSize(dp(10));
+            markerPaint.setColor(Color.rgb(255, 220, 130));
+            markerPaint.setStrokeWidth(dp(1.5f));
+            markerPaint.setStyle(Paint.Style.STROKE);
+            double x0 = points.get(0).getX();
+            double x1 = points.get(points.size()-1).getX();
+            double y0 = Double.POSITIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
+            for (GraphSampler.Point point : points) if (point.isFinite()) {
+                y0 = Math.min(y0, point.getY());
+                y1 = Math.max(y1, point.getY());
+            }
+            if (!Double.isFinite(y0) || !Double.isFinite(y1)) { y0=-1; y1=1; }
+            if (y0==y1) { y0-=1; y1+=1; }
+            double margin=(y1-y0)*0.08;
+            minX=initialMinX=x0; maxX=initialMaxX=x1;
+            minY=initialMinY=y0-margin; maxY=initialMaxY=y1+margin;
+            scaleDetector = new android.view.ScaleGestureDetector(MainActivity.this,
+                    new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                @Override public boolean onScale(android.view.ScaleGestureDetector detector) {
+                    zoomAt(detector.getScaleFactor(), detector.getFocusX(), detector.getFocusY());
+                    return true;
+                }
+            });
+        }
+
+        private float plotLeft() { return dp(42); }
+        private float plotRight() { return getWidth()-dp(12); }
+        private float plotTop() { return dp(16); }
+        private float plotBottom() { return getHeight()-dp(32); }
+
+        void zoom(float factor) { zoomAt(factor, (plotLeft()+plotRight())/2f, (plotTop()+plotBottom())/2f); }
+
+        void resetView() {
+            minX=initialMinX; maxX=initialMaxX;
+            minY=initialMinY; maxY=initialMaxY;
+            selectedX=Double.NaN; selectedY=Double.NaN;
+            coordinateListener.accept("نمای اولیه نمودار بازنشانی شد");
+            invalidate();
+        }
+
+        private void zoomAt(float factor, float focusX, float focusY) {
+            if (!(factor>0) || !Float.isFinite(factor)) return;
+            factor=Math.max(0.2f,Math.min(5f,factor));
+            float width=Math.max(1f,plotRight()-plotLeft());
+            float height=Math.max(1f,plotBottom()-plotTop());
+            double fx=Math.max(0,Math.min(1,(focusX-plotLeft())/width));
+            double fy=Math.max(0,Math.min(1,(focusY-plotTop())/height));
+            double anchorX=minX+fx*(maxX-minX);
+            double anchorY=maxY-fy*(maxY-minY);
+            double nextMinX=anchorX-(anchorX-minX)/factor;
+            double nextMaxX=anchorX+(maxX-anchorX)/factor;
+            double nextMinY=anchorY-(anchorY-minY)/factor;
+            double nextMaxY=anchorY+(maxY-anchorY)/factor;
+            if (Double.isFinite(nextMinX)&&Double.isFinite(nextMaxX)
+                    && Double.isFinite(nextMinY)&&Double.isFinite(nextMaxY)
+                    && nextMaxX-nextMinX>1e-12 && nextMaxY-nextMinY>1e-12
+                    && nextMaxX-nextMinX<1e15 && nextMaxY-nextMinY<1e15) {
+                minX=nextMinX; maxX=nextMaxX; minY=nextMinY; maxY=nextMaxY;
+                invalidate();
+            }
+        }
+
+        @Override public boolean onTouchEvent(android.view.MotionEvent event) {
+            scaleDetector.onTouchEvent(event);
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    lastTouchX=downX=event.getX();
+                    lastTouchY=downY=event.getY();
+                    moved=false;
+                    return true;
+                case android.view.MotionEvent.ACTION_POINTER_DOWN:
+                    moved=true;
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (scaleDetector.isInProgress()) { moved=true; return true; }
+                    if (event.getPointerCount()==1) {
+                        float dx=event.getX()-lastTouchX, dy=event.getY()-lastTouchY;
+                        if (Math.abs(event.getX()-downX)+Math.abs(event.getY()-downY)>dp(5)) moved=true;
+                        if (moved) {
+                            double xShift=dx/Math.max(1f,plotRight()-plotLeft())*(maxX-minX);
+                            double yShift=dy/Math.max(1f,plotBottom()-plotTop())*(maxY-minY);
+                            minX-=xShift; maxX-=xShift;
+                            minY+=yShift; maxY+=yShift;
+                            invalidate();
+                        }
+                        lastTouchX=event.getX(); lastTouchY=event.getY();
+                    }
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                    if (!moved && !scaleDetector.isInProgress()) selectPoint(event.getX(),event.getY());
+                    performClick();
+                    return true;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    return true;
+                default: return true;
+            }
+        }
+
+        private void selectPoint(float x, float y) {
+            if (x<plotLeft() || x>plotRight() || y<plotTop() || y>plotBottom()) return;
+            double fx=(x-plotLeft())/(plotRight()-plotLeft());
+            double fy=(y-plotTop())/(plotBottom()-plotTop());
+            selectedX=minX+fx*(maxX-minX);
+            selectedY=maxY-fy*(maxY-minY);
+            coordinateListener.accept(String.format(java.util.Locale.US,
+                    "مختصات نقطه انتخابی:  x = %.6g     y = %.6g",selectedX,selectedY));
+            invalidate();
+        }
+
+        @Override public boolean performClick() {
+            super.performClick();
+            return true;
         }
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            canvas.drawColor(Color.rgb(17, 15, 24));
-            int pad = dp(30);
-            float left = pad, right = getWidth() - pad;
-            float top = pad, bottom = getHeight() - pad;
-            if (right <= left || bottom <= top || points.size() < 2) return;
-            double minX = points.get(0).getX();
-            double maxX = points.get(points.size()-1).getX();
-            double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
-            for (GraphSampler.Point point : points) if (point.isFinite()) {
-                minY = Math.min(minY, point.getY());
-                maxY = Math.max(maxY, point.getY());
-            }
-            if (!Double.isFinite(minY) || !Double.isFinite(maxY)) {
-                canvas.drawText("نقطه حقیقی برای نمایش وجود ندارد", left, top + dp(24), labelPaint);
-                return;
-            }
-            if (minY == maxY) { minY -= 1; maxY += 1; }
-            double margin = (maxY - minY) * 0.08;
-            minY -= margin;
-            maxY += margin;
+            canvas.drawColor(Color.rgb(17,15,24));
+            float left=plotLeft(), right=plotRight(), top=plotTop(), bottom=plotBottom();
+            if (right<=left || bottom<=top || points.size()<2) return;
             for (int i=0;i<=4;i++) {
-                float y = top + (bottom-top)*i/4f;
-                canvas.drawLine(left, y, right, y, gridPaint);
-                double value = maxY - (maxY-minY)*i/4.0;
-                canvas.drawText(String.format(java.util.Locale.US, "%.3g", value), dp(2), y-dp(3), labelPaint);
-                float x = left + (right-left)*i/4f;
-                canvas.drawLine(x, top, x, bottom, gridPaint);
+                float y=top+(bottom-top)*i/4f;
+                canvas.drawLine(left,y,right,y,gridPaint);
+                double yValue=maxY-(maxY-minY)*i/4.0;
+                canvas.drawText(String.format(java.util.Locale.US,"%.3g",yValue),dp(2),y-dp(3),labelPaint);
+                float x=left+(right-left)*i/4f;
+                canvas.drawLine(x,top,x,bottom,gridPaint);
+                double xValue=minX+(maxX-minX)*i/4.0;
+                canvas.drawText(String.format(java.util.Locale.US,"%.3g",xValue),x-dp(10),bottom+dp(16),labelPaint);
             }
-            if (minY <= 0 && maxY >= 0) {
-                float y0 = (float)(bottom - (0-minY)/(maxY-minY)*(bottom-top));
-                canvas.drawLine(left, y0, right, y0, axisPaint);
+            if (minY<=0 && maxY>=0) {
+                float y0=(float)(bottom-(0-minY)/(maxY-minY)*(bottom-top));
+                canvas.drawLine(left,y0,right,y0,axisPaint);
             }
-            if (minX <= 0 && maxX >= 0) {
-                float x0 = (float)(left + (0-minX)/(maxX-minX)*(right-left));
-                canvas.drawLine(x0, top, x0, bottom, axisPaint);
+            if (minX<=0 && maxX>=0) {
+                float x0=(float)(left+(0-minX)/(maxX-minX)*(right-left));
+                canvas.drawLine(x0,top,x0,bottom,axisPaint);
             }
-            Path path = new Path();
-            boolean drawing = false;
+            canvas.save();
+            canvas.clipRect(left,top,right,bottom);
+            Path path=new Path();
+            boolean drawing=false;
             for (GraphSampler.Point point : points) {
-                if (!point.isFinite()) { drawing = false; continue; }
-                float x = (float)(left + (point.getX()-minX)/(maxX-minX)*(right-left));
-                float y = (float)(bottom - (point.getY()-minY)/(maxY-minY)*(bottom-top));
-                if (!drawing) { path.moveTo(x,y); drawing = true; }
-                else path.lineTo(x,y);
+                if (!point.isFinite() || point.getX()<minX || point.getX()>maxX) {
+                    drawing=false; continue;
+                }
+                float px=(float)(left+(point.getX()-minX)/(maxX-minX)*(right-left));
+                float py=(float)(bottom-(point.getY()-minY)/(maxY-minY)*(bottom-top));
+                if (!Float.isFinite(py) || py<top-dp(2000) || py>bottom+dp(2000)) {
+                    drawing=false; continue;
+                }
+                if (!drawing) { path.moveTo(px,py); drawing=true; }
+                else path.lineTo(px,py);
             }
-            canvas.drawPath(path, curvePaint);
+            canvas.drawPath(path,curvePaint);
+            if (Double.isFinite(selectedX) && Double.isFinite(selectedY)) {
+                float sx=(float)(left+(selectedX-minX)/(maxX-minX)*(right-left));
+                float sy=(float)(bottom-(selectedY-minY)/(maxY-minY)*(bottom-top));
+                markerPaint.setStyle(Paint.Style.STROKE);
+                canvas.drawLine(sx,top,sx,bottom,markerPaint);
+                canvas.drawLine(left,sy,right,sy,markerPaint);
+                markerPaint.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(sx,sy,dp(5),markerPaint);
+            }
+            canvas.restore();
         }
     }
 
