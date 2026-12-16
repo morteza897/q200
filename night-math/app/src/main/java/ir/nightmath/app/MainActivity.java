@@ -1215,8 +1215,8 @@ public final class MainActivity extends Activity {
 
     private Polynomial parsePolynomial(String input) {
         String[] parts=input.split(",");
-        if(parts.length==0 || parts.length>3)
-            throw new IllegalArgumentException("ضرایب را از درجه صفر تا دو وارد کن: c,b,a");
+        if(parts.length==0 || parts.length>5)
+            throw new IllegalArgumentException("حداکثر پنج ضریب از درجه صفر تا چهار وارد کن: c,b,a,d,e");
         BigDecimal[] coefficients=new BigDecimal[parts.length];
         for(int i=0;i<parts.length;i++) coefficients[i]=parseDecimal(parts[i].trim());
         return new Polynomial(coefficients);
