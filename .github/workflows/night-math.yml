@@ -43,7 +43,14 @@ jobs:
       - name: Run calculator engine tests
         run: gradle -p night-math :calculator-engine:test
 
-      - name: Compile Android calculator source without packaging
-        run: gradle -p night-math :app:compileGrade7DebugJavaWithJavac
+      - name: Compile all six Android calculator variants without packaging
+        run: >-
+          gradle -p night-math
+          :app:compileGrade7DebugJavaWithJavac
+          :app:compileGrade8DebugJavaWithJavac
+          :app:compileGrade9DebugJavaWithJavac
+          :app:compileGrade10DebugJavaWithJavac
+          :app:compileGrade11DebugJavaWithJavac
+          :app:compileGrade12DebugJavaWithJavac
 
       # No assemble, bundle, APK, or AAB task is run here.
