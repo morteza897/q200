@@ -53,6 +53,19 @@ public final class Statistics {
         }
         return total.divide(BigDecimal.valueOf(count()-1),ExpressionEngine.MC);
     }
+    public BigDecimal standardDeviationPopulation(){return sqrt(variancePopulation());}
+    public BigDecimal standardDeviationSample(){return sqrt(varianceSample());}
+    private BigDecimal sqrt(BigDecimal value){
+        if(value.signum()==0)return BigDecimal.ZERO;
+        BigDecimal guess=BigDecimal.ONE.scaleByPowerOfTen(Math.floorDiv(value.precision()-value.scale()-1,2));
+        for(int i=0;i<200;i++){
+            BigDecimal next=guess.add(value.divide(guess,ExpressionEngine.MC),ExpressionEngine.MC)
+                    .divide(BigDecimal.valueOf(2),ExpressionEngine.MC);
+            if(next.compareTo(guess)==0)return next;
+            guess=next;
+        }
+        return guess;
+    }
     public List<BigDecimal> modes(){
         Map<BigDecimal,Integer> frequencies=new LinkedHashMap<BigDecimal,Integer>();
         int maxFrequency=0;
