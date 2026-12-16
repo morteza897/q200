@@ -301,6 +301,7 @@ public final class MainActivity extends Activity {
             first.setHint("عبارت زیر رادیکال");
             panel.addView(first, matchWrap());
         }
+        addComposerKeypad(panel, first, second, fraction || power);
         String title = fraction ? "ساخت کسر" : power ? "ساخت توان" : "ساخت رادیکال";
         new AlertDialog.Builder(this).setTitle(title).setView(panel)
                 .setPositiveButton("درج در عبارت", (dialog, which) -> {
@@ -313,12 +314,68 @@ public final class MainActivity extends Activity {
                     String template = fraction
                             ? "((" + a + ")/(" + b + "))"
                             : power ? "((" + a + ")^(" + b + "))" : "√(" + a + ")";
+                    try {
+                        if (exactFractionMode) new FractionExpressionEngine().evaluate(template);
+                        else {
+                            java.util.HashMap<String, BigDecimal> variables = new java.util.HashMap<String, BigDecimal>();
+                            variables.put("x", variableX);
+                            if (lastAnswer != null) variables.put("ans", lastAnswer);
+                            engine.evaluate(template, variables);
+                        }
+                    } catch (RuntimeException invalid) {
+                        Toast.makeText(this, "عبارت واردشده معتبر نیست: " + invalid.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     int start = Math.max(expression.getSelectionStart(), 0);
                     int end = Math.max(expression.getSelectionEnd(), 0);
                     int from = Math.min(start, end);
                     expression.getText().replace(from, Math.max(start, end), template);
                     expression.setSelection(Math.min(expression.length(), from + template.length()));
                 }).setNegativeButton("لغو", null).show();
+    }
+
+    private void addComposerKeypad(LinearLayout panel, EditText first, EditText second,
+                                   boolean hasSecondField) {
+        String[][] rows = {
+            {"7", "8", "9", "÷"},
+            {"4", "5", "6", "×"},
+            {"1", "2", "3", "−"},
+            {"0", ".", "(", ")"},
+            {"+", "^", "√", "⌫"}
+        };
+        TextView hint = new TextView(this);
+        hint.setText("برای واردکردن عملگرها از کلیدهای زیر استفاده کن");
+        hint.setTextColor(Color.rgb(190, 180, 205));
+        hint.setTextSize(12);
+        hint.setPadding(0, dp(8), 0, dp(4));
+        panel.addView(hint, matchWrap());
+        for (String[] row : rows) {
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            for (String key : row) {
+                Button button = new Button(this);
+                button.setText(key);
+                button.setTextSize(14);
+                styleButton(button, "⌫".equals(key));
+                line.addView(button, new LinearLayout.LayoutParams(0, dp(42), 1f));
+                button.setOnClickListener(v -> {
+                    EditText target = hasSecondField && second.hasFocus() ? second : first;
+                    int start = Math.max(0, target.getSelectionStart());
+                    int end = Math.max(0, target.getSelectionEnd());
+                    if ("⌫".equals(key)) {
+                        if (start == end && start > 0) start--;
+                        target.getText().replace(Math.min(start, end), Math.max(start, end), "");
+                    } else {
+                        String insertion = "×".equals(key) ? "*" : "÷".equals(key) ? "/" : "−".equals(key) ? "-" : key;
+                        target.getText().replace(Math.min(start, end), Math.max(start, end), insertion);
+                        target.setSelection(Math.min(target.length(), Math.min(start, end) + insertion.length()));
+                    }
+                    target.requestFocus();
+                });
+            }
+            panel.addView(line, matchWrap());
+        }
     }
 
     private void updateVariableButton(Button button) {
