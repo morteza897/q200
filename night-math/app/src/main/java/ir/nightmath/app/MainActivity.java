@@ -305,7 +305,7 @@ public final class MainActivity extends Activity {
     private interface InputAction { void run(String[] values); }
 
     private void showAdvancedTools() {
-        final String[] items = {"حل معادله چندجمله‌ای تا درجه ۱۲", "حل نامعادله درجه‌دو",
+        final String[] items = {"حل معادله چندجمله‌ای تا درجه ۱۲", "حل نامعادله چندجمله‌ای تا درجه ۱۲",
                 "آمار داده‌ها", "عملیات ماتریس", "مشتق، انتگرال و ریشه‌یابی عددی", "رسم نمودار تابع", "محاسبات اعداد مختلط",
                 "ساده‌سازی و مشتق/انتگرال نمادین"};
         new AlertDialog.Builder(this).setTitle("ابزارهای پیشرفته")
