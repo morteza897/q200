@@ -127,13 +127,9 @@ public final class ExpressionEngine {
             } catch (ArithmeticException ignored) {
                 // Non-integer powers use the real-number approximation below.
             }
-            BigDecimal rational = rationalizeExponent(exponent);
-            if (rational != null) {
-                BigInteger numerator = rational.unscaledValue();
-                BigInteger denominator = BigInteger.TEN.pow(Math.max(0, rational.scale()));
-                if (rational.scale() < 0) numerator = numerator.multiply(BigInteger.TEN.pow(-rational.scale()));
-                return RadicalCalculator.rationalPower(base, numerator, denominator, MC);
-            }
+            BigInteger[] rational = rationalExponent(exponent);
+            if (rational != null)
+                return RadicalCalculator.rationalPower(base, rational[0], rational[1], MC);
             double result = Math.pow(base.doubleValue(), exponent.doubleValue());
             if (Double.isNaN(result) || Double.isInfinite(result))
                 fail("توان در اعداد حقیقی تعریف نشده یا خارج از محدوده است");
@@ -235,15 +231,26 @@ public final class ExpressionEngine {
      * Newton square root using BigDecimal throughout. The double-based Math.sqrt
      * loses most of the engine precision for large/small values and ordinary inputs.
      */
-    private BigDecimal rationalizeExponent(BigDecimal exponent) {
+    private BigInteger[] rationalExponent(BigDecimal exponent) {
         BigDecimal normalized = exponent.stripTrailingZeros();
-        if (normalized.scale() <= 3) return normalized;
+        if (normalized.scale() <= 3) {
+            BigInteger numerator = normalized.unscaledValue();
+            BigInteger denominator = normalized.scale() > 0
+                    ? BigInteger.TEN.pow(normalized.scale()) : BigInteger.ONE;
+            if (normalized.scale() < 0)
+                numerator = numerator.multiply(BigInteger.TEN.pow(-normalized.scale()));
+            BigInteger gcd = numerator.abs().gcd(denominator);
+            return new BigInteger[]{numerator.divide(gcd), denominator.divide(gcd)};
+        }
         // Recognize common exact rational exponents such as 1/3 produced by division.
         for (int denominator = 2; denominator <= 1000; denominator++) {
             BigDecimal scaled = exponent.multiply(BigDecimal.valueOf(denominator));
             BigDecimal nearest = scaled.setScale(0, RoundingMode.HALF_EVEN);
             if (scaled.subtract(nearest).abs().compareTo(new BigDecimal("1e-30")) <= 0) {
-                return nearest.divide(BigDecimal.valueOf(denominator), MC).stripTrailingZeros();
+                BigInteger numerator = nearest.toBigIntegerExact();
+                BigInteger divisor = BigInteger.valueOf(denominator);
+                BigInteger gcd = numerator.abs().gcd(divisor);
+                return new BigInteger[]{numerator.divide(gcd), divisor.divide(gcd)};
             }
         }
         return null;
