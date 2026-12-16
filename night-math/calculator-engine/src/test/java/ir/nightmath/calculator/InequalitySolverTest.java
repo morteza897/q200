@@ -24,6 +24,15 @@ public class InequalitySolverTest {
         assertEquals("-1",inside.get(0).lower.stripTrailingZeros().toPlainString());
         assertEquals("1",inside.get(0).upper.stripTrailingZeros().toPlainString());
     }
+    @Test public void solvesCubicSignRegions() {
+        Polynomial p=new PolynomialExpressionParser().parse("(x-1)(x-2)(x-3)");
+        List<InequalitySolver.Interval> r=InequalitySolver.solve(p,InequalitySolver.Relation.GT);
+        assertEquals(2,r.size());
+        assertEquals("1",r.get(0).lower.stripTrailingZeros().toPlainString());
+        assertEquals("2",r.get(0).upper.stripTrailingZeros().toPlainString());
+        assertEquals("3",r.get(1).lower.stripTrailingZeros().toPlainString());
+        assertNull(r.get(1).upper);
+    }
     @Test public void includesRepeatedRootAsSinglePoint() {
         List<InequalitySolver.Interval> r=InequalitySolver.solve(Polynomial.of(1,-2,1),InequalitySolver.Relation.LE);
         assertEquals(1,r.size());

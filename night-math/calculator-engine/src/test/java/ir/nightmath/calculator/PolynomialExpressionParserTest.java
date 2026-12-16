@@ -1,0 +1,14 @@
+package ir.nightmath.calculator;
+import org.junit.Test;
+import java.math.BigDecimal;
+import java.util.List;
+import static org.junit.Assert.*;
+public class PolynomialExpressionParserTest {
+ private final PolynomialExpressionParser p=new PolynomialExpressionParser();
+ @Test public void expands(){assertEquals("x^2 - 1",p.parse("(x+1)(x-1)").toExpression());assertEquals("2*x^3 + 3*x^2 - 5*x + 7",p.parse("2x^3+3x^2-5x+7").toExpression());}
+ @Test public void calculus(){Polynomial q=p.parse("3x^3-2x+5");assertEquals("9*x^2 - 2",q.derivative().toExpression());assertEquals("0.75*x^4 - x^2 + 5*x",q.antiderivative(BigDecimal.ZERO).toExpression());}
+ @Test public void cubicAndQuarticRoots(){List<BigDecimal> a=p.parseEquation("x^3-6x^2+11x-6=0").realRoots();assertEquals(3,a.size());assertEquals(0,new BigDecimal("1").subtract(a.get(0)).abs().compareTo(new BigDecimal("1e-20")));assertEquals(0,new BigDecimal("2").subtract(a.get(1)).abs().compareTo(new BigDecimal("1e-20")));assertEquals(0,new BigDecimal("3").subtract(a.get(2)).abs().compareTo(new BigDecimal("1e-20")));assertEquals(4,p.parseEquation("x^4-5x^2+4=0").realRoots().size());}
+ @Test public void repeatedRoots(){List<BigDecimal> r=p.parse("(x-2)^2*(x+1)").realRoots();assertEquals(2,r.size());assertTrue(r.get(0).add(BigDecimal.ONE).abs().compareTo(new BigDecimal("1e-20"))<0);assertTrue(r.get(1).subtract(BigDecimal.valueOf(2)).abs().compareTo(new BigDecimal("1e-20"))<0);}
+ @Test(expected=CalculatorException.class) public void rejectsFunctions(){p.parse("sin(x)");}
+ @Test(expected=CalculatorException.class) public void rejectsDivisionByX(){p.parse("1/x");}
+}
