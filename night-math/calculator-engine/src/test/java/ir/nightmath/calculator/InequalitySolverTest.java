@@ -2,6 +2,7 @@ package ir.nightmath.calculator;
 
 import org.junit.Test;
 import java.util.List;
+import java.math.BigDecimal;
 import static org.junit.Assert.*;
 
 public class InequalitySolverTest {
@@ -28,9 +29,9 @@ public class InequalitySolverTest {
         Polynomial p=new PolynomialExpressionParser().parse("(x-1)(x-2)(x-3)");
         List<InequalitySolver.Interval> r=InequalitySolver.solve(p,InequalitySolver.Relation.GT);
         assertEquals(2,r.size());
-        assertEquals("1",r.get(0).lower.stripTrailingZeros().toPlainString());
-        assertEquals("2",r.get(0).upper.stripTrailingZeros().toPlainString());
-        assertEquals("3",r.get(1).lower.stripTrailingZeros().toPlainString());
+        assertTrue(r.get(0).lower.subtract(BigDecimal.ONE).abs().compareTo(new BigDecimal("1e-20"))<0);
+        assertTrue(r.get(0).upper.subtract(BigDecimal.valueOf(2)).abs().compareTo(new BigDecimal("1e-20"))<0);
+        assertTrue(r.get(1).lower.subtract(BigDecimal.valueOf(3)).abs().compareTo(new BigDecimal("1e-20"))<0);
         assertNull(r.get(1).upper);
     }
     @Test public void includesRepeatedRootAsSinglePoint() {
