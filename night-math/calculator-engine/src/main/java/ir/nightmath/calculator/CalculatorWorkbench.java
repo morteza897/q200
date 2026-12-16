@@ -22,6 +22,13 @@ public final class CalculatorWorkbench {
     public static RationalNumber evaluateExactFraction(String expression) {
         return new FractionExpressionEngine().evaluate(expression);
     }
+    public static BigDecimal nthRoot(BigDecimal value, int degree) {
+        return RadicalCalculator.nthRoot(value, degree, ExpressionEngine.MC);
+    }
+    public static BigDecimal rationalPower(BigDecimal base, java.math.BigInteger numerator,
+                                           java.math.BigInteger denominator) {
+        return RadicalCalculator.rationalPower(base, numerator, denominator, ExpressionEngine.MC);
+    }
 
     public static Matrix addMatrices(Matrix left, Matrix right) { return left.add(right); }
     public static Matrix subtractMatrices(Matrix left, Matrix right) { return left.subtract(right); }
