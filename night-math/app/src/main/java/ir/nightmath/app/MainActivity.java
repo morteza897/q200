@@ -23,6 +23,7 @@ import org.json.JSONObject;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Collections;
 
 import ir.nightmath.calculator.*;
 
@@ -33,6 +34,8 @@ public final class MainActivity extends Activity {
     private ExpressionEngine engine;
     private boolean degrees = false;
     private boolean exactFractionMode = false;
+    private BigDecimal lastAnswer;
+    private RationalNumber lastExactAnswer;
     private Button angleButton;
     private Button fractionButton;
     private SharedPreferences localStore;
@@ -144,7 +147,7 @@ public final class MainActivity extends Activity {
             {"7","8","9","÷"}, {"4","5","6","×"}, {"1","2","3","−"},
             {"0",".","(",")"}, {"+","^","√","!"}, {"π","sin(","cos(","tan("},
             {"ln(","log(","⌫","پاک"},
-            {"کسر","توان","رادیکال","%"}
+            {"کسر","توان","رادیکال","%","ANS"}
         };
         for (String[] row : keys) {
             LinearLayout line = new LinearLayout(this);
@@ -207,6 +210,17 @@ public final class MainActivity extends Activity {
         }
         String insertion = key;
         int cursorOffset = key.length();
+        if ("ANS".equals(key)) {
+            if (exactFractionMode && lastExactAnswer != null) {
+                insertion = lastExactAnswer.getNumerator() + "/" + lastExactAnswer.getDenominator();
+            } else if (lastAnswer != null) {
+                insertion = lastAnswer.stripTrailingZeros().toPlainString();
+            } else {
+                Toast.makeText(this, "هنوز پاسخ قبلی وجود ندارد", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            cursorOffset = insertion.length();
+        }
         if ("کسر".equals(key)) { insertion = "()/()"; cursorOffset = 1; }
         else if ("توان".equals(key)) { insertion = "^()"; cursorOffset = 2; }
         else if ("رادیکال".equals(key)) { insertion = "√()"; cursorOffset = 2; }
@@ -219,10 +233,15 @@ public final class MainActivity extends Activity {
         try {
             if (exactFractionMode) {
                 RationalNumber result = new FractionExpressionEngine().evaluate(entered);
+                lastExactAnswer = result;
+                lastAnswer = result.toBigDecimal(ExpressionEngine.MC);
                 answer.setText(result.toString());
                 saveHistory(entered, result.toString());
             } else {
-                CalculationResult result = engine.evaluate(entered);
+                CalculationResult result = engine.evaluate(entered,
+                        lastAnswer == null ? Collections.<String, BigDecimal>emptyMap()
+                                : Collections.singletonMap("ans", lastAnswer));
+                lastAnswer = result.getValue();
                 answer.setText(result.toPlainString());
                 saveHistory(entered, result.toPlainString());
             }
