@@ -570,8 +570,8 @@ public final class MainActivity extends Activity {
                         if (parts.length != 4)
                             throw new IllegalArgumentException("چهار بخش را با ; جدا کن");
                         List<GraphSampler.Point> points = CalculatorWorkbench.graph(engine,
-                                parts[0].trim(), Double.parseDouble(parts[1].trim()),
-                                Double.parseDouble(parts[2].trim()), Integer.parseInt(parts[3].trim()));
+                                parts[0].trim(), parseDecimal(parts[1].trim()).doubleValue(),
+                                parseDecimal(parts[2].trim()).doubleValue(), Integer.parseInt(parts[3].trim()));
                         new AlertDialog.Builder(this).setTitle("نمودار تابع")
                                 .setView(new FunctionGraphView(points))
                                 .setPositiveButton("بستن", null).show();
