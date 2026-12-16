@@ -35,6 +35,13 @@ public final class FractionExpressionEngine {
             spaces();
             if (take('*')) value = value.multiply(parseUnary());
             else if (take('/')) value = value.divide(parseUnary());
+            else if (take('%')) {
+                RationalNumber divisor = parseUnary();
+                if (!value.isInteger() || !divisor.isInteger())
+                    fail("باقی‌مانده فقط برای اعداد صحیح تعریف شده است");
+                if (divisor.getNumerator().signum() == 0) fail("باقی‌مانده بر صفر تعریف نشده است");
+                value = RationalNumber.of(value.getNumerator().remainder(divisor.getNumerator()));
+            }
             else if (startsPrimary()) value = value.multiply(parseUnary());
             else return value;
         }
