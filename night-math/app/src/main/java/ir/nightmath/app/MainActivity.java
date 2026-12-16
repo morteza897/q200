@@ -543,7 +543,7 @@ public final class MainActivity extends Activity {
 
     private void showAdvancedTools() {
         final String[] tools = {
-            "حل معادله چندجمله‌ای تا درجه دو",
+            "حل معادله چندجمله‌ای تا درجه چهار",
             "مشتق و انتگرال نمادین چندجمله‌ای",
             "حل نامعادله چندجمله‌ای تا درجه دو",
             "ابزار ماتریس",
@@ -560,10 +560,10 @@ public final class MainActivity extends Activity {
                 .setItems(tools, (dialog, which) -> {
                     switch (which) {
                         case 0:
-                            promptTool("ضرایب معادله", "c,b,a  مثال: -1,0,1",
+                            promptTool("ضرایب معادله", "از c تا ضریب بالاترین درجه؛ مثال درجه سه: -6,11,-6,1 | درجه چهار: 4,0,-5,0,1",
                                 input -> {
                                     Polynomial p = parsePolynomial(input);
-                                    return "ریشه‌های حقیقی: " + p.realRoots();
+                                    return "ریشه‌های حقیقی (درجه سه و چهار تقریبی): " + p.realRoots();
                                 });
                             break;
                         case 1:
