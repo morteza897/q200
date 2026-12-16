@@ -349,20 +349,20 @@ public final class MainActivity extends Activity {
                                     for(String part:parts) values.add(new BigDecimal(part.trim()));
                                     Statistics st=CalculatorWorkbench.statistics(values);
                                     StringBuilder out = new StringBuilder("تعداد: ").append(st.count())
-                                        .append("\\nمجموع: ").append(st.sum())
-                                        .append("\\nمیانگین: ").append(st.mean())
-                                        .append("\\nمیانه: ").append(st.median())
-                                        .append("\\nنما: ").append(st.modes())
-                                        .append("\\nکمینه: ").append(st.min())
-                                        .append("\\nبیشینه: ").append(st.max())
-                                        .append("\\nدامنه: ").append(st.range())
-                                        .append("\\nواریانس جامعه: ").append(st.variancePopulation())
-                                        .append("\\nانحراف معیار جامعه: ").append(st.standardDeviationPopulation());
+                                        .append("\nمجموع: ").append(st.sum())
+                                        .append("\nمیانگین: ").append(st.mean())
+                                        .append("\nمیانه: ").append(st.median())
+                                        .append("\nنما: ").append(st.modes())
+                                        .append("\nکمینه: ").append(st.min())
+                                        .append("\nبیشینه: ").append(st.max())
+                                        .append("\nدامنه: ").append(st.range())
+                                        .append("\nواریانس جامعه: ").append(st.variancePopulation())
+                                        .append("\nانحراف معیار جامعه: ").append(st.standardDeviationPopulation());
                                     if (st.count() >= 2) {
-                                        out.append("\\nچارک اول: ").append(st.firstQuartile())
-                                            .append("\\nچارک سوم: ").append(st.thirdQuartile())
-                                            .append("\\nواریانس نمونه: ").append(st.varianceSample())
-                                            .append("\\nانحراف معیار نمونه: ").append(st.standardDeviationSample());
+                                        out.append("\nچارک اول: ").append(st.firstQuartile())
+                                            .append("\nچارک سوم: ").append(st.thirdQuartile())
+                                            .append("\nواریانس نمونه: ").append(st.varianceSample())
+                                            .append("\nانحراف معیار نمونه: ").append(st.standardDeviationSample());
                                     }
                                     return out.toString();
                                 });
@@ -374,9 +374,9 @@ public final class MainActivity extends Activity {
                                     if (separator < 0) throw new IllegalArgumentException("دو ماتریس را با || جدا کن");
                                     Matrix a = parseMatrix(input.substring(0, separator));
                                     Matrix b = parseMatrix(input.substring(separator + 2));
-                                    return "جمع:\\n" + matrixText(a.add(b))
-                                        + "\\nتفریق:\\n" + matrixText(a.subtract(b))
-                                        + "\\nضرب:\\n" + matrixText(a.multiply(b));
+                                    return "جمع:\n" + matrixText(a.add(b))
+                                        + "\nتفریق:\n" + matrixText(a.subtract(b))
+                                        + "\nضرب:\n" + matrixText(a.multiply(b));
                                 });
                             break;
                         case 9:
@@ -386,11 +386,11 @@ public final class MainActivity extends Activity {
                                     if (separator < 0) throw new IllegalArgumentException("ماتریس و عدد را با || جدا کن");
                                     Matrix matrix = parseMatrix(input.substring(0, separator));
                                     BigDecimal scalar = new BigDecimal(input.substring(separator + 2).trim());
-                                    StringBuilder out = new StringBuilder("ضرب در عدد:\\n")
+                                    StringBuilder out = new StringBuilder("ضرب در عدد:\n")
                                         .append(matrixText(matrix.scale(scalar)));
                                     if (matrix.getRowCount() == matrix.getColumnCount())
-                                        out.append("\\nرد ماتریس: ").append(matrix.trace());
-                                    else out.append("\\nرد فقط برای ماتریس مربعی تعریف می‌شود.");
+                                        out.append("\nرد ماتریس: ").append(matrix.trace());
+                                    else out.append("\nرد فقط برای ماتریس مربعی تعریف می‌شود.");
                                     return out.toString();
                                 });
                             break;
@@ -402,8 +402,8 @@ public final class MainActivity extends Activity {
                                     Polynomial a = parsePolynomial(input.substring(0, separator).trim());
                                     Polynomial b = parsePolynomial(input.substring(separator + 2).trim());
                                     return "جمع: " + polynomialText(a.add(b))
-                                        + "\\nتفریق: " + polynomialText(a.subtract(b))
-                                        + "\\nضرب: " + polynomialText(a.multiply(b));
+                                        + "\nتفریق: " + polynomialText(a.subtract(b))
+                                        + "\nضرب: " + polynomialText(a.multiply(b));
                                 });
                             break;
                     }
@@ -427,6 +427,24 @@ public final class MainActivity extends Activity {
                                 Toast.LENGTH_LONG).show();
                     }
                 }).setNegativeButton("انصراف",null).show();
+    }
+
+    private Matrix parseMatrix(String input) {
+        String[] rows = input.trim().split(";");
+        if (rows.length == 0) throw new IllegalArgumentException("ماتریس خالی است");
+        BigDecimal[][] values = new BigDecimal[rows.length][];
+        for (int r=0;r<rows.length;r++) {
+            String row = rows[r].trim();
+            if (row.isEmpty()) throw new IllegalArgumentException("سطر ماتریس خالی است");
+            String[] cells = row.split(",");
+            values[r] = new BigDecimal[cells.length];
+            for (int col=0;col<cells.length;col++) {
+                String cell = cells[col].trim();
+                if (cell.isEmpty()) throw new IllegalArgumentException("درایه ماتریس خالی است");
+                values[r][col] = new BigDecimal(cell);
+            }
+        }
+        return new Matrix(values);
     }
 
     private Polynomial parsePolynomial(String input) {
