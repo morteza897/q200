@@ -189,8 +189,12 @@ public final class ExpressionEngine {
             case "tan":
                 if (Math.abs(Math.cos(angle)) < 1e-14) fail("تانژانت در این مقدار تعریف نشده است");
                 r = Math.tan(angle); break;
-            case "asin": r = Math.asin(d); return angleResult(r);
-            case "acos": r = Math.acos(d); return angleResult(r);
+            case "asin":
+                if (d < -1 || d > 1) fail("دامنه آرک‌سینوس بین 1- و 1 است");
+                r = Math.asin(d); return angleResult(r);
+            case "acos":
+                if (d < -1 || d > 1) fail("دامنه آرک‌کسینوس بین 1- و 1 است");
+                r = Math.acos(d); return angleResult(r);
             case "atan": r = Math.atan(d); return angleResult(r);
             case "ln":
                 if (d <= 0) fail("لگاریتم طبیعی فقط برای ورودی مثبت تعریف شده است");
@@ -199,9 +203,9 @@ public final class ExpressionEngine {
                 if (d <= 0) fail("لگاریتم فقط برای ورودی مثبت تعریف شده است");
                 r = Math.log10(d); break;
             case "abs": return x.abs(MC);
-            case "floor": r = Math.floor(d); break;
-            case "ceil": r = Math.ceil(d); break;
-            case "round": r = Math.rint(d); break;
+            case "floor": return x.setScale(0, RoundingMode.FLOOR);
+            case "ceil": return x.setScale(0, RoundingMode.CEILING);
+            case "round": return x.setScale(0, RoundingMode.HALF_UP);
             case "exp": r = Math.exp(d); break;
             default: fail("تابع ناشناخته: " + name); return ZERO;
         }
