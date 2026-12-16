@@ -39,7 +39,17 @@ public final class ComplexNumber {
         return real.multiply(real,ExpressionEngine.MC).add(imaginary.multiply(imaginary,ExpressionEngine.MC),ExpressionEngine.MC);
     }
     public BigDecimal magnitude(){
-        return BigDecimal.valueOf(Math.sqrt(normSquared().doubleValue())).round(ExpressionEngine.MC);
+        BigDecimal value=normSquared();
+        if(value.signum()==0) return BigDecimal.ZERO;
+        int exponent=value.precision()-value.scale()-1;
+        BigDecimal guess=BigDecimal.ONE.scaleByPowerOfTen(Math.floorDiv(exponent,2));
+        for(int i=0;i<200;i++) {
+            BigDecimal next=guess.add(value.divide(guess,ExpressionEngine.MC),ExpressionEngine.MC)
+                    .divide(BigDecimal.valueOf(2),ExpressionEngine.MC);
+            if(next.compareTo(guess)==0) return next.round(ExpressionEngine.MC);
+            guess=next;
+        }
+        return guess.round(ExpressionEngine.MC);
     }
     @Override public String toString(){
         if(imaginary.signum()==0) return real.stripTrailingZeros().toPlainString();

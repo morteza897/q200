@@ -16,7 +16,9 @@ public class StatisticsTest {
   assertEquals("2",s.modes().get(0).stripTrailingZeros().toPlainString());
   assertEquals("4",s.range().stripTrailingZeros().toPlainString());
  }
- @Test public void populationVariance() {
-  assertEquals("1.25",stats("1","2","3","4").variancePopulation().stripTrailingZeros().toPlainString());
+ @Test public void populationVarianceAndStandardDeviation() {
+  Statistics s=stats("1","2","3","4");
+  assertEquals("1.25",s.variancePopulation().stripTrailingZeros().toPlainString());
+  assertEquals("1.118033988749894848204586834365638",s.standardDeviationPopulation().toPlainString());
  }
 }

@@ -1,98 +1,28 @@
 package ir.nightmath.calculator;
-
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-
 /** Univariate polynomial; coefficients are stored from constant term upward. */
 public final class Polynomial {
-    private final BigDecimal[] coefficients;
-    public Polynomial(BigDecimal... values) {
-        if(values==null || values.length==0) throw new IllegalArgumentException("حداقل یک ضریب لازم است");
-        for(BigDecimal value:values)
-            if(value==null) throw new IllegalArgumentException("ضریب نمی‌تواند تهی باشد");
-        int last=values.length-1;
-        while(last>0 && values[last].compareTo(BigDecimal.ZERO)==0) last--;
-        coefficients=new BigDecimal[last+1];
-        for(int i=0;i<=last;i++) coefficients[i]=values[i];
-    }
-    public static Polynomial of(long... values) {
-        BigDecimal[] c=new BigDecimal[values.length];
-        for(int i=0;i<values.length;i++) c[i]=BigDecimal.valueOf(values[i]);
-        return new Polynomial(c);
-    }
-    public int degree(){return coefficients.length-1;}
-    public BigDecimal coefficient(int power) {
-        if(power<0) throw new IllegalArgumentException("توان نامعتبر است");
-        return power<coefficients.length?coefficients[power]:BigDecimal.ZERO;
-    }
-    public BigDecimal evaluate(BigDecimal x) {
-        BigDecimal result=BigDecimal.ZERO;
-        for(int i=degree();i>=0;i--) result=result.multiply(x,ExpressionEngine.MC).add(coefficients[i],ExpressionEngine.MC);
-        return result;
-    }
-    public Polynomial add(Polynomial other) {
-        int n=Math.max(coefficients.length,other.coefficients.length);
-        BigDecimal[] out=new BigDecimal[n];
-        for(int i=0;i<n;i++) out[i]=coefficient(i).add(other.coefficient(i),ExpressionEngine.MC);
-        return new Polynomial(out);
-    }
-    public Polynomial multiply(Polynomial other) {
-        BigDecimal[] out=new BigDecimal[degree()+other.degree()+1];
-        for(int i=0;i<out.length;i++) out[i]=BigDecimal.ZERO;
-        for(int i=0;i<coefficients.length;i++) for(int j=0;j<other.coefficients.length;j++)
-            out[i+j]=out[i+j].add(coefficients[i].multiply(other.coefficients[j],ExpressionEngine.MC),ExpressionEngine.MC);
-        return new Polynomial(out);
-    }
-    public Polynomial derivative() {
-        if(degree()==0) return new Polynomial(BigDecimal.ZERO);
-        BigDecimal[] out=new BigDecimal[degree()];
-        for(int i=1;i<coefficients.length;i++) out[i-1]=coefficients[i].multiply(BigDecimal.valueOf(i),ExpressionEngine.MC);
-        return new Polynomial(out);
-    }
-    /** Returns an antiderivative with the requested constant term. */
-    public Polynomial antiderivative(BigDecimal integrationConstant) {
-        BigDecimal[] out=new BigDecimal[coefficients.length+1];
-        out[0]=integrationConstant;
-        for(int i=0;i<coefficients.length;i++)
-            out[i+1]=coefficients[i].divide(BigDecimal.valueOf(i+1),ExpressionEngine.MC);
-        return new Polynomial(out);
-    }
-    private static BigDecimal sqrtDecimal(BigDecimal value) {
-        if (value.signum() < 0) throw new ArithmeticException("جذر منفی");
-        if (value.signum() == 0) return BigDecimal.ZERO;
-        int exponent = value.precision() - value.scale() - 1;
-        BigDecimal guess = BigDecimal.ONE.scaleByPowerOfTen(Math.floorDiv(exponent, 2));
-        for (int i = 0; i < 200; i++) {
-            BigDecimal next = guess.add(value.divide(guess, ExpressionEngine.MC), ExpressionEngine.MC)
-                    .divide(BigDecimal.valueOf(2), ExpressionEngine.MC);
-            if (next.compareTo(guess) == 0) return next;
-            guess = next;
-        }
-        return guess;
-    }
-
-    public List<BigDecimal> realRoots() {
-        List<BigDecimal> roots=new ArrayList<BigDecimal>();
-        if(degree()==0) return roots;
-        if(degree()==1) {
-            roots.add(coefficients[0].negate().divide(coefficients[1],ExpressionEngine.MC));
-            return roots;
-        }
-        if(degree()==2) {
-            BigDecimal a=coefficients[2], b=coefficients[1], c=coefficients[0];
-            BigDecimal discriminant=b.multiply(b,ExpressionEngine.MC)
-                    .subtract(BigDecimal.valueOf(4).multiply(a,ExpressionEngine.MC).multiply(c,ExpressionEngine.MC),ExpressionEngine.MC);
-            if(discriminant.signum()<0) return roots;
-            BigDecimal sqrt=sqrtDecimal(discriminant);
-            BigDecimal denominator=BigDecimal.valueOf(2).multiply(a,ExpressionEngine.MC);
-            BigDecimal r1=b.negate().subtract(sqrt,ExpressionEngine.MC).divide(denominator,ExpressionEngine.MC);
-            BigDecimal r2=b.negate().add(sqrt,ExpressionEngine.MC).divide(denominator,ExpressionEngine.MC);
-            roots.add(r1);
-            if(r1.compareTo(r2)!=0) roots.add(r2);
-            return roots;
-        }
-        throw new UnsupportedOperationException("ریشه‌یابی دقیق فعلاً فقط برای چندجمله‌ای درجه یک و دو پیاده‌سازی شده است");
-    }
+ private final BigDecimal[] c;
+ public Polynomial(BigDecimal... v){if(v==null||v.length==0)throw new IllegalArgumentException("حداقل یک ضریب لازم است");for(BigDecimal x:v)if(x==null)throw new IllegalArgumentException("ضریب تهی است");int n=v.length-1;while(n>0&&v[n].signum()==0)n--;c=new BigDecimal[n+1];System.arraycopy(v,0,c,0,n+1);}
+ public static Polynomial of(long...v){BigDecimal[] a=new BigDecimal[v.length];for(int i=0;i<v.length;i++)a[i]=BigDecimal.valueOf(v[i]);return new Polynomial(a);}
+ public int degree(){return c.length-1;}
+ public BigDecimal coefficient(int n){if(n<0)throw new IllegalArgumentException("توان نامعتبر");return n<c.length?c[n]:BigDecimal.ZERO;}
+ public boolean isZero(){return degree()==0&&c[0].signum()==0;}
+ public BigDecimal evaluate(BigDecimal x){BigDecimal r=BigDecimal.ZERO;for(int i=degree();i>=0;i--)r=r.multiply(x,ExpressionEngine.MC).add(c[i],ExpressionEngine.MC);return r;}
+ public Polynomial add(Polynomial q){BigDecimal[] a=new BigDecimal[Math.max(c.length,q.c.length)];for(int i=0;i<a.length;i++)a[i]=coefficient(i).add(q.coefficient(i),ExpressionEngine.MC);return new Polynomial(a);}
+ public Polynomial subtract(Polynomial q){BigDecimal[] a=new BigDecimal[Math.max(c.length,q.c.length)];for(int i=0;i<a.length;i++)a[i]=coefficient(i).subtract(q.coefficient(i),ExpressionEngine.MC);return new Polynomial(a);}
+ public Polynomial multiply(Polynomial q){if(degree()+q.degree()>12)throw new IllegalArgumentException("درجه عبارت نباید از ۱۲ بیشتر شود");BigDecimal[] a=new BigDecimal[degree()+q.degree()+1];for(int i=0;i<a.length;i++)a[i]=BigDecimal.ZERO;for(int i=0;i<c.length;i++)for(int j=0;j<q.c.length;j++)a[i+j]=a[i+j].add(c[i].multiply(q.c[j],ExpressionEngine.MC),ExpressionEngine.MC);return new Polynomial(a);}
+ public Polynomial divideByConstant(BigDecimal d){if(d==null||d.signum()==0)throw new ArithmeticException("تقسیم بر صفر مجاز نیست");BigDecimal[] a=new BigDecimal[c.length];for(int i=0;i<a.length;i++)a[i]=c[i].divide(d,ExpressionEngine.MC);return new Polynomial(a);}
+ public Polynomial derivative(){if(degree()==0)return of(0);BigDecimal[] a=new BigDecimal[degree()];for(int i=1;i<c.length;i++)a[i-1]=c[i].multiply(BigDecimal.valueOf(i),ExpressionEngine.MC);return new Polynomial(a);}
+ public Polynomial antiderivative(BigDecimal k){BigDecimal[] a=new BigDecimal[c.length+1];a[0]=k;for(int i=0;i<c.length;i++)a[i+1]=c[i].divide(BigDecimal.valueOf(i+1),ExpressionEngine.MC);return new Polynomial(a);}
+ public String toExpression(){if(isZero())return "0";StringBuilder b=new StringBuilder();for(int i=degree();i>=0;i--){BigDecimal v=coefficient(i);if(v.signum()==0)continue;boolean neg=v.signum()<0;BigDecimal a=v.abs().stripTrailingZeros();if(b.length()>0)b.append(neg?" - ":" + ");else if(neg)b.append('-');boolean x=i>0;if(!x||a.compareTo(BigDecimal.ONE)!=0)b.append(a.toPlainString());if(x){if(a.compareTo(BigDecimal.ONE)!=0)b.append('*');b.append('x');if(i>1)b.append('^').append(i);}}return b.toString();}
+ private static BigDecimal sqrt(BigDecimal x){if(x.signum()==0)return BigDecimal.ZERO;BigDecimal g=BigDecimal.ONE.scaleByPowerOfTen(Math.floorDiv(x.precision()-x.scale()-1,2));for(int i=0;i<200;i++){BigDecimal n=g.add(x.divide(g,ExpressionEngine.MC),ExpressionEngine.MC).divide(BigDecimal.valueOf(2),ExpressionEngine.MC);if(n.compareTo(g)==0)return n;g=n;}return g;}
+ public List<BigDecimal> realRoots(){if(degree()==0)return Collections.emptyList();if(degree()==1)return Collections.singletonList(c[0].negate().divide(c[1],ExpressionEngine.MC));if(degree()==2){BigDecimal d=c[1].multiply(c[1],ExpressionEngine.MC).subtract(BigDecimal.valueOf(4).multiply(c[2],ExpressionEngine.MC).multiply(c[0],ExpressionEngine.MC),ExpressionEngine.MC);if(d.signum()<0)return Collections.emptyList();BigDecimal s=sqrt(d),den=c[2].multiply(BigDecimal.valueOf(2),ExpressionEngine.MC),r1=c[1].negate().subtract(s,ExpressionEngine.MC).divide(den,ExpressionEngine.MC),r2=c[1].negate().add(s,ExpressionEngine.MC).divide(den,ExpressionEngine.MC);List<BigDecimal> z=new ArrayList<>();z.add(r1);if(r1.compareTo(r2)!=0)z.add(r2);return z;}return higherRoots();}
+ private List<BigDecimal> higherRoots(){List<BigDecimal> critical=derivative().realRoots();Collections.sort(critical);BigDecimal lead=c[degree()].abs(),m=BigDecimal.ZERO;for(int i=0;i<degree();i++){BigDecimal t=c[i].abs().divide(lead,ExpressionEngine.MC);if(t.compareTo(m)>0)m=t;}BigDecimal bound=m.add(BigDecimal.ONE);List<BigDecimal> cuts=new ArrayList<>();cuts.add(bound.negate());for(BigDecimal x:critical)if(x.compareTo(bound.negate())>0&&x.compareTo(bound)<0)cuts.add(x);cuts.add(bound);List<BigDecimal> roots=new ArrayList<>();for(BigDecimal x:critical)if(x.abs().compareTo(bound)<=0&&nearZero(evaluate(x),x))unique(roots,x);for(int i=0;i<cuts.size()-1;i++){BigDecimal l=cuts.get(i),r=cuts.get(i+1),fl=evaluate(l),fr=evaluate(r);if(fl.signum()==0)unique(roots,l);if(fr.signum()==0)unique(roots,r);if(fl.signum()!=0&&fr.signum()!=0&&fl.signum()!=fr.signum())unique(roots,bisect(l,r,fl));}Collections.sort(roots);return roots;}
+ private BigDecimal bisect(BigDecimal l,BigDecimal r,BigDecimal fl){for(int i=0;i<240;i++){BigDecimal mid=l.add(r,ExpressionEngine.MC).divide(BigDecimal.valueOf(2),ExpressionEngine.MC),fm=evaluate(mid);if(fm.signum()==0||r.subtract(l).abs().compareTo(new BigDecimal("1e-30"))<0)return mid;if(fm.signum()==fl.signum()){l=mid;fl=fm;}else r=mid;}return l.add(r,ExpressionEngine.MC).divide(BigDecimal.valueOf(2),ExpressionEngine.MC);}
+ private boolean nearZero(BigDecimal y,BigDecimal x){BigDecimal scale=BigDecimal.ZERO,p=BigDecimal.ONE,ax=x.abs().max(BigDecimal.ONE);for(BigDecimal v:c){scale=scale.add(v.abs().multiply(p,ExpressionEngine.MC),ExpressionEngine.MC);p=p.multiply(ax,ExpressionEngine.MC);}return y.abs().compareTo(scale.multiply(new BigDecimal("1e-26"),ExpressionEngine.MC))<=0;}
+ private void unique(List<BigDecimal> roots,BigDecimal x){for(BigDecimal v:roots)if(v.subtract(x).abs().compareTo(new BigDecimal("1e-20"))<0)return;roots.add(x);}
 }

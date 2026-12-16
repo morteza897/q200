@@ -63,22 +63,31 @@ public final class Matrix {
     }
     public BigDecimal determinant() {
         requireSquare();
-        BigDecimal[][] a = copy();
-        BigDecimal det = BigDecimal.ONE;
-        int sign = 1;
-        for(int p=0;p<rows;p++) {
-            int pivot=p;
-            for(int r=p+1;r<rows;r++) if(a[r][p].abs().compareTo(a[pivot][p].abs())>0) pivot=r;
-            if(a[pivot][p].compareTo(BigDecimal.ZERO)==0) return BigDecimal.ZERO;
-            if(pivot!=p) { BigDecimal[] t=a[p]; a[p]=a[pivot]; a[pivot]=t; sign=-sign; }
-            BigDecimal pv=a[p][p]; det=det.multiply(pv,ExpressionEngine.MC);
-            for(int r=p+1;r<rows;r++) {
-                BigDecimal factor=a[r][p].divide(pv,ExpressionEngine.MC);
-                for(int c=p+1;c<rows;c++) a[r][c]=a[r][c].subtract(factor.multiply(a[p][c],ExpressionEngine.MC),ExpressionEngine.MC);
+        if(rows==1) return values[0][0];
+        BigDecimal[][] a=copy();
+        BigDecimal previousPivot=BigDecimal.ONE;
+        int sign=1;
+        for(int k=0;k<rows-1;k++) {
+            int pivotRow=k;
+            for(int r=k+1;r<rows;r++)
+                if(a[r][k].abs().compareTo(a[pivotRow][k].abs())>0) pivotRow=r;
+            if(a[pivotRow][k].signum()==0) return BigDecimal.ZERO;
+            if(pivotRow!=k) { BigDecimal[] swap=a[k]; a[k]=a[pivotRow]; a[pivotRow]=swap; sign=-sign; }
+            BigDecimal pivot=a[k][k];
+            for(int r=k+1;r<rows;r++) {
+                for(int c=k+1;c<columns;c++) {
+                    BigDecimal numerator=a[r][c].multiply(pivot,ExpressionEngine.MC)
+                            .subtract(a[r][k].multiply(a[k][c],ExpressionEngine.MC),ExpressionEngine.MC);
+                    a[r][c]=numerator.divide(previousPivot,ExpressionEngine.MC);
+                }
+                a[r][k]=BigDecimal.ZERO;
             }
+            previousPivot=pivot;
         }
-        return sign<0 ? det.negate() : det;
+        BigDecimal result=a[rows-1][columns-1];
+        return sign<0?result.negate():result;
     }
+
     public Matrix inverse() {
         requireSquare();
         BigDecimal[][] a = new BigDecimal[rows][columns*2];

@@ -31,7 +31,6 @@ public final class InequalitySolver {
 
     public static List<Interval> solve(Polynomial polynomial, Relation relation) {
         if (polynomial==null || relation==null) throw new IllegalArgumentException("چندجمله‌ای و رابطه الزامی است");
-        if (polynomial.degree()>2) throw new UnsupportedOperationException("نامعادله فعلاً تا درجه دو پشتیبانی می‌شود");
         List<BigDecimal> roots=polynomial.realRoots();
         Collections.sort(roots);
         List<Interval> result=new ArrayList<Interval>();
@@ -46,12 +45,22 @@ public final class InequalitySolver {
         for (BigDecimal root:roots)
             if (unique.isEmpty() || unique.get(unique.size()-1).compareTo(root)!=0) unique.add(root);
 
+        BigDecimal bound=BigDecimal.ONE;
+        if(polynomial.degree()>0) {
+            BigDecimal lead=polynomial.coefficient(polynomial.degree()).abs();
+            for(int k=0;k<polynomial.degree();k++) {
+                BigDecimal ratio=polynomial.coefficient(k).abs().divide(lead,ExpressionEngine.MC);
+                if(ratio.compareTo(bound)>0) bound=ratio;
+            }
+            bound=bound.add(BigDecimal.ONE);
+        }
         for (int i=0;i<=unique.size();i++) {
             BigDecimal left=i==0?null:unique.get(i-1);
             BigDecimal right=i==unique.size()?null:unique.get(i);
             BigDecimal sample;
-            if (left==null) sample=right.subtract(BigDecimal.ONE);
-            else if (right==null) sample=left.add(BigDecimal.ONE);
+            if (left==null && right==null) sample=BigDecimal.ZERO;
+            else if (left==null) sample=right.subtract(bound.multiply(BigDecimal.valueOf(2),ExpressionEngine.MC));
+            else if (right==null) sample=left.add(bound.multiply(BigDecimal.valueOf(2),ExpressionEngine.MC));
             else sample=left.add(right).divide(BigDecimal.valueOf(2),ExpressionEngine.MC);
             if (matches(polynomial.evaluate(sample).signum(),relation)) {
                 result.add(new Interval(left,right,left!=null&&inclusive,right!=null&&inclusive,false));

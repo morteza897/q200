@@ -13,7 +13,7 @@ on:
 
 concurrency:
   group: night-math-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   calculator-tests:
@@ -27,6 +27,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Run calculator engine regression tests only
+      - name: Run calculator engine regression tests
         working-directory: night-math
         run: gradle :calculator-engine:test
+      - name: Build all six Android grade variants
+        working-directory: night-math
+        run: gradle :app:assembleGrade7Debug :app:assembleGrade8Debug :app:assembleGrade9Debug :app:assembleGrade10Debug :app:assembleGrade11Debug :app:assembleGrade12Debug
+      - name: Publish six test APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: night-math-six-grade-apks
+          path: night-math/app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
