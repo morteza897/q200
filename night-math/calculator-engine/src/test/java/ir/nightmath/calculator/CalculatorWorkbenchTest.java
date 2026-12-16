@@ -106,4 +106,23 @@ public class CalculatorWorkbenchTest {
                 sampleDeviation.subtract(expectedSampleDeviation).abs()
                         .compareTo(new BigDecimal("1e-30")) < 0);
     }
+
+    @Test public void percentageUsesStandardPostfixSemantics() {
+        ExpressionEngine engine = new ExpressionEngine();
+        assertEquals("0.5", engine.evaluate("50%").toPlainString());
+        assertEquals("20", engine.evaluate("200*10%").toPlainString());
+        assertEquals("1.5", engine.evaluate("50%+1").toPlainString());
+        assertEquals("0.5", new FractionExpressionEngine().evaluate("50%").toString());
+        assertEquals("1/4", new FractionExpressionEngine().evaluate("25%").toString());
+    }
+
+    @Test public void scientificFunctionsAndStoredVariablesEvaluate() {
+        ExpressionEngine engine = new ExpressionEngine(ExpressionEngine.AngleUnit.DEG);
+        assertEquals("1", engine.evaluate("asin(1)").toPlainString());
+        assertEquals("5", engine.evaluate("abs(-5)").toPlainString());
+        assertEquals("8", engine.evaluate("x^2", Collections.singletonMap("x", new BigDecimal("2.8284271247461903")))
+                .getValue().setScale(0, java.math.RoundingMode.HALF_UP).toPlainString());
+        assertEquals("2", engine.evaluate("floor(2.9)").toPlainString());
+        assertEquals("3", engine.evaluate("ceil(2.1)").toPlainString());
+    }
 }
