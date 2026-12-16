@@ -247,22 +247,27 @@ public final class MainActivity extends Activity {
     private void showHistory() {
         try {
             JSONArray items = new JSONArray(localStore.getString("history", "[]"));
-            if (items.length()==0) {
+            if (items.length() == 0) {
                 new AlertDialog.Builder(this).setMessage("هنوز محاسبه‌ای ذخیره نشده است")
                         .setPositiveButton("باشه", null).show();
                 return;
             }
-            StringBuilder text = new StringBuilder();
-            for(int i=0;i<items.length();i++) {
-                JSONObject item=items.getJSONObject(i);
-                text.append(item.optString("expression")).append(" = ")
-                        .append(item.optString("result")).append("\n");
+            final String[] entries = new String[items.length()];
+            final String[] expressions = new String[items.length()];
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.getJSONObject(i);
+                expressions[i] = item.optString("expression");
+                entries[i] = expressions[i] + " = " + item.optString("result");
             }
             new AlertDialog.Builder(this).setTitle("تاریخچه محاسبات")
-                    .setMessage(text.toString())
-                    .setPositiveButton("باشه", null)
-                    .setNegativeButton("پاک کردن تاریخچه", (dialog,which) -> {
+                    .setItems(entries, (dialog, which) -> {
+                        expression.setText(expressions[which]);
+                        expression.setSelection(expression.getText().length());
+                    })
+                    .setNegativeButton("بستن", null)
+                    .setNeutralButton("پاک کردن تاریخچه", (dialog, which) -> {
                         localStore.edit().remove("history").apply();
+                        Toast.makeText(this, "تاریخچه پاک شد", Toast.LENGTH_SHORT).show();
                     }).show();
         } catch (Exception error) {
             Toast.makeText(this, "خواندن تاریخچه ممکن نشد", Toast.LENGTH_SHORT).show();
