@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private boolean exactFractionMode = false;
     private BigDecimal lastAnswer;
     private RationalNumber lastExactAnswer;
+    private BigDecimal memoryValue = BigDecimal.ZERO;
     private Button angleButton;
     private Button fractionButton;
     private SharedPreferences localStore;
@@ -48,6 +49,8 @@ public final class MainActivity extends Activity {
         localStore = getSharedPreferences("night_math_local", MODE_PRIVATE);
         degrees = localStore.getBoolean("degrees", false);
         exactFractionMode = localStore.getBoolean("exact_fraction", false);
+        try { memoryValue = new BigDecimal(localStore.getString("memory", "0")); }
+        catch (NumberFormatException ignored) { memoryValue = BigDecimal.ZERO; }
         engine = new ExpressionEngine(degrees
                 ? ExpressionEngine.AngleUnit.DEG : ExpressionEngine.AngleUnit.RAD);
         buildScreen();
@@ -80,9 +83,10 @@ public final class MainActivity extends Activity {
         expression.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(145, 90, 210)));
         expression.setPadding(dp(12), dp(10), dp(12), dp(10));
         expression.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-        expression.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        // Native keyboard is numeric; symbols and functions use the math keypad.
+        expression.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
         expression.setImeOptions(EditorInfo.IME_ACTION_DONE);
         expression.setHint("عبارت ریاضی را وارد کن");
         root.addView(expression, matchWrap());
@@ -137,6 +141,18 @@ public final class MainActivity extends Activity {
         tools.addView(copyAnswer, new LinearLayout.LayoutParams(0, dp(52), 1f));
         root.addView(tools, matchWrap());
 
+        LinearLayout memoryTools = new LinearLayout(this);
+        memoryTools.setOrientation(LinearLayout.HORIZONTAL);
+        String[] memoryKeys = {"M+","M−","MR","MC"};
+        for (final String memoryKey : memoryKeys) {
+            Button memoryButton = new Button(this);
+            memoryButton.setText(memoryKey);
+            styleButton(memoryButton, "MR".equals(memoryKey));
+            memoryButton.setOnClickListener(v -> handleMemoryKey(memoryKey));
+            memoryTools.addView(memoryButton, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        }
+        root.addView(memoryTools, matchWrap());
+
         Button advanced = new Button(this);
         advanced.setText("ابزارهای پیشرفته ریاضی");
         styleButton(advanced, true);
@@ -148,9 +164,13 @@ public final class MainActivity extends Activity {
 
         String[][] keys = {
             {"7","8","9","÷"}, {"4","5","6","×"}, {"1","2","3","−"},
-            {"0",".","(",")"}, {"+","^","√","!"}, {"π","sin(","cos(","tan("},
-            {"ln(","log(","⌫","پاک"},
-            {"کسر","توان","رادیکال","%","ANS"}
+            {"0",".","(",")"}, {"+","−","^","!"},
+            {"√","π","e","%"},
+            {"sin(","cos(","tan(","log("},
+            {"asin(","acos(","atan(","ln("},
+            {"abs(","exp(","floor(","ceil("},
+            {"round(","x","⌫","پاک"},
+            {"کسر","توان","رادیکال","ANS"}
         };
         for (String[] row : keys) {
             LinearLayout line = new LinearLayout(this);
@@ -223,12 +243,41 @@ public final class MainActivity extends Activity {
                 return;
             }
             cursorOffset = insertion.length();
+        } else if ("x".equals(key)) {
+            insertion = "x";
+            cursorOffset = 1;
         }
         if ("کسر".equals(key)) { insertion = "()/()"; cursorOffset = 1; }
         else if ("توان".equals(key)) { insertion = "^()"; cursorOffset = 2; }
         else if ("رادیکال".equals(key)) { insertion = "√()"; cursorOffset = 2; }
         expression.getText().replace(Math.min(start,end), Math.max(start,end), insertion);
         expression.setSelection(Math.min(expression.getText().length(), Math.min(start,end) + cursorOffset));
+    }
+
+    private void handleMemoryKey(String key) {
+        if ("MC".equals(key)) {
+            memoryValue = BigDecimal.ZERO;
+            localStore.edit().putString("memory", "0").apply();
+            Toast.makeText(this, "حافظه پاک شد", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if ("MR".equals(key)) {
+            String value = memoryValue.stripTrailingZeros().toPlainString();
+            int start = Math.max(expression.getSelectionStart(), 0);
+            int end = Math.max(expression.getSelectionEnd(), 0);
+            expression.getText().replace(Math.min(start,end), Math.max(start,end), value);
+            expression.setSelection(Math.min(expression.getText().length(), Math.min(start,end)+value.length()));
+            return;
+        }
+        if (lastAnswer == null) {
+            Toast.makeText(this, "ابتدا یک محاسبه انجام بده", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        memoryValue = "M+".equals(key)
+                ? memoryValue.add(lastAnswer, ExpressionEngine.MC)
+                : memoryValue.subtract(lastAnswer, ExpressionEngine.MC);
+        localStore.edit().putString("memory", memoryValue.toPlainString()).apply();
+        Toast.makeText(this, "حافظه به‌روزرسانی شد", Toast.LENGTH_SHORT).show();
     }
 
     private void calculate() {
