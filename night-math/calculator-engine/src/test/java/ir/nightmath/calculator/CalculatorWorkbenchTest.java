@@ -44,7 +44,7 @@ public class CalculatorWorkbenchTest {
         ExpressionEngine engine = new ExpressionEngine();
         assertEquals("14", engine.evaluate("۲(۳+۴)").toPlainString());
         assertEquals("5", engine.evaluate("√(۲۵)").toPlainString());
-        assertEquals("6", engine.evaluate("2sin(30)", Collections.<String, BigDecimal>emptyMap()).toPlainString());
+        assertEquals("6", new ExpressionEngine(ExpressionEngine.AngleUnit.DEG).evaluate("2sin(30)+5").toPlainString());
     }
 
     @Test public void exactFractionEngineKeepsResultsReduced() {
