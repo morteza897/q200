@@ -2,6 +2,8 @@ package ir.nightmath.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.graphics.Color;
@@ -199,6 +201,13 @@ public final class MainActivity extends Activity {
         root.addView(variableButton, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
 
+        Button learning = new Button(this);
+        learning.setText("آموزش و کتابخانهٔ ریاضی");
+        styleButton(learning, true);
+        learning.setOnClickListener(v -> showLearningGrades());
+        root.addView(learning, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54)));
+
         Button advanced = new Button(this);
         advanced.setText("ابزارهای پیشرفته ریاضی");
         styleButton(advanced, true);
@@ -259,6 +268,60 @@ public final class MainActivity extends Activity {
         stage.addView(scroll, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(stage);
+    }
+
+
+    private void showLearningGrades() {
+        final String[] grades = {"هفتم", "هشتم", "نهم", "دهم", "یازدهم", "دوازدهم"};
+        new AlertDialog.Builder(this).setTitle("پایهٔ تحصیلی را انتخاب کن")
+                .setItems(grades, (dialog, which) -> showLearningResources(which)).show();
+    }
+
+    private void showLearningResources(int gradeIndex) {
+        final String grade = new String[]{"هفتم","هشتم","نهم","دهم","یازدهم","دوازدهم"}[gradeIndex];
+        final String hamyar = new String[]{
+                "https://hamyar.me/gam-riaiz7/",
+                "https://hamyar.me/gambegam-8-riazi/",
+                "https://hamyar.me/gambegam-9-riazi/",
+                "https://hamyar.me/gam-riazi10/",
+                "https://hamyar.me/topics/paye11/",
+                "https://hamyar.me/topics/پایه-دوازدهم/"
+        }[gradeIndex];
+        final String[] videoUrls;
+        final String[] videoTitles;
+        if (gradeIndex == 0) {
+            videoTitles = new String[]{"الگوهای عددی – دکتر طاهره شهرکی","حل نمونه سؤال – قسمت ۱","حل نمونه سؤال – قسمت ۲","حل نمونه سؤال – قسمت ۳"};
+            videoUrls = new String[]{"https://aparat.com/v/pvy4br8","https://aparat.com/v/mitv6iq","https://aparat.com/v/lsvu7e4","https://aparat.com/v/hmk1u8l"};
+        } else if (gradeIndex == 1) {
+            videoTitles = new String[]{"حل نمونه سؤال – سری ۳، قسمت ۱","حل نمونه سؤال – سری ۳، قسمت ۲","حل نمونه سؤال – سری ۳، قسمت ۳","حل نمونه سؤال – سری ۲، قسمت ۱"};
+            videoUrls = new String[]{"https://aparat.com/v/zgr0310","https://aparat.com/v/znnmn1b","https://aparat.com/v/jbnu291","https://aparat.com/v/qutm61e"};
+        } else if (gradeIndex == 2) {
+            videoTitles = new String[]{"نماد علمی","جذر و رادیکال","ریشه‌گیری","توان"};
+            videoUrls = new String[]{"https://aparat.com/v/ipfblcv","https://aparat.com/v/jcx4873","https://aparat.com/v/mxm1tal","https://aparat.com/v/baiyc19"};
+        } else {
+            videoTitles = new String[]{"جستجوی آموزش‌های ریاضی " + grade + " در آپارات"};
+            videoUrls = new String[]{"https://www.aparat.com/result/" + Uri.encode("طاهره شهرکی ریاضی " + grade)};
+        }
+        final String[] choices = new String[videoTitles.length + 1];
+        choices[0] = "گام‌به‌گام، پاسخ تمرین‌ها و PDFهای همیار";
+        System.arraycopy(videoTitles, 0, choices, 1, videoTitles.length);
+        new AlertDialog.Builder(this)
+                .setTitle("ریاضی پایهٔ " + grade)
+                .setItems(choices, (dialog, which) -> {
+                    if (which == 0) openLearningUrl(hamyar);
+                    else openLearningUrl(videoUrls[which - 1]);
+                })
+                .setNegativeButton("بازگشت", null)
+                .show();
+    }
+
+    private void openLearningUrl(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception error) {
+            Toast.makeText(this, "مرورگر یا برنامهٔ بازکنندهٔ لینک در دسترس نیست",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void toggleAngleMode() {
