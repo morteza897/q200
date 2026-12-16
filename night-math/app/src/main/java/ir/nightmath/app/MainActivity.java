@@ -206,11 +206,12 @@ public final class MainActivity extends Activity {
         String[][] keys = {
             {"7","8","9","÷"}, {"4","5","6","×"}, {"1","2","3","−"},
             {"0",".","(",")"}, {"+","−","^","!"},
-            {"√","π","e","%"},
+            {"√","∛","∜","%"},
             {"sin(","cos(","tan(","log("},
             {"asin(","acos(","atan(","ln("},
             {"abs(","exp(","floor(","ceil("},
-            {"round(","x","⌫","پاک"},
+            {"round(","cbrt(","fourthroot(","پاک"},
+            {"x","π","e","⌫"},
             {"کسر","توان","رادیکال","ANS"}
         };
         for (String[] row : keys) {
