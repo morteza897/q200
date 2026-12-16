@@ -585,38 +585,10 @@ public final class MainActivity extends Activity {
                                 });
                             break;
                         case 3:
-                            promptTool("ماتریس", "سطرها با ; و درایه‌ها با , جدا شوند؛ مثال: 1,2;3,4",
-                                input -> {
-                                    String[] rows = input.split(";");
-                                    BigDecimal[][] values = new BigDecimal[rows.length][];
-                                    for (int r=0;r<rows.length;r++) {
-                                        String[] cells = rows[r].split(",");
-                                        values[r] = new BigDecimal[cells.length];
-                                        for (int c=0;c<cells.length;c++) values[r][c] = new BigDecimal(cells[c].trim());
-                                    }
-                                    Matrix m = new Matrix(values);
-                                    StringBuilder out = new StringBuilder("ترانهاده:\n").append(matrixText(m.transpose()));
-                                    if (m.getRowCount()==m.getColumnCount()) {
-                                        out.append("\nرد ماتریس: ").append(m.trace());
-                                        out.append("\nدترمینان: ").append(m.determinant());
-                                        try { out.append("\nوارون:\n").append(matrixText(m.inverse())); }
-                                        catch (ArithmeticException ex) { out.append("\nاین ماتریس وارون ندارد."); }
-                                    }
-                                    return out.toString();
-                                });
+                            showMatrixTools();
                             break;
                         case 4:
-                            promptTool("دو عدد مختلط", "a,b;c,d یعنی a+bi و c+di",
-                                input -> {
-                                    String[] pair = input.split(";");
-                                    if (pair.length!=2) throw new IllegalArgumentException("دو عدد را با ; جدا کن");
-                                    ComplexNumber a = parseComplex(pair[0]);
-                                    ComplexNumber b = parseComplex(pair[1]);
-                                    return "جمع: " + a.add(b) + "\nتفریق: " + a.subtract(b)
-                                        + "\nضرب: " + a.multiply(b) + "\nتقسیم: " + a.divide(b)
-                                        + "\nمزدوج عدد اول: " + a.conjugate()
-                                        + "\nاندازه عدد اول: " + a.magnitude();
-                                });
+                            showComplexTools();
                             break;
                         case 5:
                             promptTool("تابع و بازه", "عبارت;xشروع;xپایان;تعداد بازه زوج؛ مثال: x^2;0;2;100",
@@ -709,6 +681,97 @@ public final class MainActivity extends Activity {
                 }).setNegativeButton("بستن", null).show();
     }
 
+
+    /** Dedicated matrix menu: every operation has a clear input format and validation. */
+    private void showMatrixTools() {
+        final String[] actions = {
+            "ویژگی‌های یک ماتریس (ترانهاده، رد، دترمینان، وارون)",
+            "جمع، تفریق و ضرب دو ماتریس",
+            "ضرب ماتریس در عدد (اسکالر)"
+        };
+        new AlertDialog.Builder(this).setTitle("ماشین حساب ماتریس")
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        promptTool("ورود ماتریس", "سطرها با ; و درایه‌ها با , جدا شوند؛ مثال: 1,2;3,4",
+                                input -> {
+                                    Matrix m = parseMatrix(input);
+                                    StringBuilder out = new StringBuilder("ماتریس:\\n")
+                                            .append(matrixText(m))
+                                            .append("\\nترانهاده:\\n").append(matrixText(m.transpose()));
+                                    if (m.getRowCount() == m.getColumnCount()) {
+                                        out.append("\\nرد: ").append(m.trace())
+                                           .append("\\nدترمینان: ").append(m.determinant());
+                                        try { out.append("\\nوارون:\\n").append(matrixText(m.inverse())); }
+                                        catch (ArithmeticException ex) { out.append("\\nماتریس وارون‌پذیر نیست."); }
+                                    } else out.append("\\nرد، دترمینان و وارون فقط برای ماتریس مربعی تعریف می‌شوند.");
+                                    return out.toString();
+                                });
+                    } else if (which == 1) {
+                        promptTool("عملیات دو ماتریس", "A و B را با || جدا کن؛ مثال: 1,2;3,4 || 2,0;1,2",
+                                input -> {
+                                    int separator = input.indexOf("||");
+                                    if (separator < 0) throw new IllegalArgumentException("دو ماتریس را با || جدا کن");
+                                    Matrix a = parseMatrix(input.substring(0, separator));
+                                    Matrix b = parseMatrix(input.substring(separator + 2));
+                                    return "جمع:\\n" + matrixText(a.add(b))
+                                            + "\\nتفریق:\\n" + matrixText(a.subtract(b))
+                                            + "\\nضرب:\\n" + matrixText(a.multiply(b));
+                                });
+                    } else {
+                        promptTool("ضرب اسکالر ماتریس", "ماتریس || عدد؛ مثال: 1,2;3,4 || 3",
+                                input -> {
+                                    int separator = input.indexOf("||");
+                                    if (separator < 0) throw new IllegalArgumentException("ماتریس و عدد را با || جدا کن");
+                                    Matrix m = parseMatrix(input.substring(0, separator));
+                                    BigDecimal scalar = parseDecimal(input.substring(separator + 2).trim());
+                                    return "نتیجه:\\n" + matrixText(m.scale(scalar));
+                                });
+                    }
+                }).setNegativeButton("بازگشت", null).show();
+    }
+
+    /** Separate real/imaginary fields avoid the ambiguous compact complex-number syntax. */
+    private void showComplexTools() {
+        final LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(4), dp(12), dp(4));
+        final EditText ar = numericField("قسمت حقیقی عدد اول (a)");
+        final EditText ai = numericField("قسمت موهومی عدد اول (b)");
+        final EditText br = numericField("قسمت حقیقی عدد دوم (c)");
+        final EditText bi = numericField("قسمت موهومی عدد دوم (d)");
+        panel.addView(ar, matchWrap()); panel.addView(ai, matchWrap());
+        panel.addView(br, matchWrap()); panel.addView(bi, matchWrap());
+        new AlertDialog.Builder(this).setTitle("ماشین حساب اعداد مختلط")
+                .setView(panel).setPositiveButton("محاسبه", (dialog, which) -> {
+                    try {
+                        ComplexNumber a = new ComplexNumber(parseDecimal(ar.getText().toString()),
+                                parseDecimal(ai.getText().toString()));
+                        ComplexNumber b = new ComplexNumber(parseDecimal(br.getText().toString()),
+                                parseDecimal(bi.getText().toString()));
+                        String result = "عدد اول: " + a + "\\nعدد دوم: " + b
+                                + "\\nجمع: " + a.add(b) + "\\nتفریق: " + a.subtract(b)
+                                + "\\nضرب: " + a.multiply(b) + "\\nتقسیم: " + a.divide(b)
+                                + "\\nمزدوج عدد اول: " + a.conjugate()
+                                + "\\nاندازه عدد اول: " + a.magnitude()
+                                + "\\nاندازه عدد دوم: " + b.magnitude();
+                        showToolResult(result);
+                    } catch (Exception error) {
+                        Toast.makeText(this, error.getMessage() == null ? "ورودی نامعتبر است" : error.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                    }
+                }).setNegativeButton("انصراف", null).show();
+    }
+
+    private EditText numericField(String hint) {
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setTextSize(17);
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        field.setHint(hint);
+        return field;
+    }
 
     private void showGeometryTools() {
         final String[] shapes = {
