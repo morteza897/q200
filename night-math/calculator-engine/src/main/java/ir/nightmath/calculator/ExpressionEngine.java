@@ -127,6 +127,13 @@ public final class ExpressionEngine {
             } catch (ArithmeticException ignored) {
                 // Non-integer powers use the real-number approximation below.
             }
+            BigDecimal rational = rationalizeExponent(exponent);
+            if (rational != null) {
+                BigInteger numerator = rational.unscaledValue();
+                BigInteger denominator = BigInteger.TEN.pow(Math.max(0, rational.scale()));
+                if (rational.scale() < 0) numerator = numerator.multiply(BigInteger.TEN.pow(-rational.scale()));
+                return RadicalCalculator.rationalPower(base, numerator, denominator, MC);
+            }
             double result = Math.pow(base.doubleValue(), exponent.doubleValue());
             if (Double.isNaN(result) || Double.isInfinite(result))
                 fail("توان در اعداد حقیقی تعریف نشده یا خارج از محدوده است");
@@ -164,11 +171,9 @@ public final class ExpressionEngine {
 
     private BigDecimal parsePrimary() {
         skipSpaces();
-        if (take('√')) {
-            BigDecimal radicand = parseUnary();
-            if (radicand.compareTo(ZERO) < 0) fail("جذر عدد منفی در حالت حقیقی تعریف نشده است");
-            return sqrtDecimal(radicand);
-        }
+        if (take('√')) return RadicalCalculator.nthRoot(parseUnary(), 2, MC);
+        if (take('∛')) return RadicalCalculator.nthRoot(parseUnary(), 3, MC);
+        if (take('∜')) return RadicalCalculator.nthRoot(parseUnary(), 4, MC);
         if (take('(')) {
             BigDecimal v = parseExpression();
             skipSpaces();
@@ -194,9 +199,9 @@ public final class ExpressionEngine {
         double angle = angleUnit == AngleUnit.DEG ? Math.toRadians(d) : d;
         double r;
         switch (name) {
-            case "sqrt":
-                if (d < 0) fail("جذر عدد منفی در حالت حقیقی تعریف نشده است");
-                return sqrtDecimal(x);
+            case "sqrt": return RadicalCalculator.nthRoot(x, 2, MC);
+            case "cbrt": return RadicalCalculator.nthRoot(x, 3, MC);
+            case "fourthroot": return RadicalCalculator.nthRoot(x, 4, MC);
             case "sin": r = Math.sin(angle); break;
             case "cos": r = Math.cos(angle); break;
             case "tan":
@@ -230,19 +235,22 @@ public final class ExpressionEngine {
      * Newton square root using BigDecimal throughout. The double-based Math.sqrt
      * loses most of the engine precision for large/small values and ordinary inputs.
      */
-    private BigDecimal sqrtDecimal(BigDecimal value) {
-        if (value.compareTo(ZERO) < 0) fail("جذر عدد منفی در حالت حقیقی تعریف نشده است");
-        if (value.compareTo(ZERO) == 0) return ZERO;
-        int exponent = value.precision() - value.scale() - 1;
-        BigDecimal guess = ONE.scaleByPowerOfTen(Math.floorDiv(exponent, 2));
-        BigDecimal previous;
-        for (int i = 0; i < 200; i++) {
-            previous = guess;
-            guess = guess.add(value.divide(guess, MC), MC).divide(TWO, MC);
-            if (guess.compareTo(previous) == 0) return guess.round(MC);
+    private BigDecimal rationalizeExponent(BigDecimal exponent) {
+        BigDecimal normalized = exponent.stripTrailingZeros();
+        if (normalized.scale() <= 3) return normalized;
+        // Recognize common exact rational exponents such as 1/3 produced by division.
+        for (int denominator = 2; denominator <= 1000; denominator++) {
+            BigDecimal scaled = exponent.multiply(BigDecimal.valueOf(denominator));
+            BigDecimal nearest = scaled.setScale(0, RoundingMode.HALF_EVEN);
+            if (scaled.subtract(nearest).abs().compareTo(new BigDecimal("1e-30")) <= 0) {
+                return nearest.divide(BigDecimal.valueOf(denominator), MC).stripTrailingZeros();
+            }
         }
-        // The iteration is bounded to protect the calculator from pathological input.
-        return guess.round(MC);
+        return null;
+    }
+
+    private BigDecimal sqrtDecimal(BigDecimal value) {
+        return RadicalCalculator.nthRoot(value, 2, MC);
     }
 
     private BigDecimal angleResult(double radians) {
