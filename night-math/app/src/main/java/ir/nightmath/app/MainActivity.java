@@ -876,9 +876,11 @@ public final class MainActivity extends Activity {
                 .setView(panel).setPositiveButton("بستن", null).show();
     }
 
+    private interface GraphCoordinateListener { void onCoordinate(String value); }
+
     private final class FunctionGraphView extends View {
         private final List<GraphSampler.Point> points;
-        private final java.util.function.Consumer<String> coordinateListener;
+        private final GraphCoordinateListener coordinateListener;
         private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint axisPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint curvePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -892,7 +894,7 @@ public final class MainActivity extends Activity {
         private final android.view.ScaleGestureDetector scaleDetector;
 
         FunctionGraphView(List<GraphSampler.Point> points,
-                          java.util.function.Consumer<String> coordinateListener) {
+                          GraphCoordinateListener coordinateListener) {
             super(MainActivity.this);
             this.points = points;
             this.coordinateListener = coordinateListener;
@@ -943,7 +945,7 @@ public final class MainActivity extends Activity {
             minX=initialMinX; maxX=initialMaxX;
             minY=initialMinY; maxY=initialMaxY;
             selectedX=Double.NaN; selectedY=Double.NaN;
-            coordinateListener.accept("نمای اولیه نمودار بازنشانی شد");
+            coordinateListener.onCoordinate("نمای اولیه نمودار بازنشانی شد");
             invalidate();
         }
 
@@ -1011,7 +1013,7 @@ public final class MainActivity extends Activity {
             double fy=(y-plotTop())/(plotBottom()-plotTop());
             selectedX=minX+fx*(maxX-minX);
             selectedY=maxY-fy*(maxY-minY);
-            coordinateListener.accept(String.format(java.util.Locale.US,
+            coordinateListener.onCoordinate(String.format(java.util.Locale.US,
                     "مختصات نقطه انتخابی:  x = %.6g     y = %.6g",selectedX,selectedY));
             invalidate();
         }
