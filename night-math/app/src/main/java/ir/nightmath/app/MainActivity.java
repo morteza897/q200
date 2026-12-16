@@ -336,8 +336,12 @@ public final class MainActivity extends Activity {
         }
         addComposerKeypad(panel, first, second, fraction || power);
         String title = fraction ? "ساخت کسر" : power ? "ساخت توان" : "ساخت رادیکال";
-        new AlertDialog.Builder(this).setTitle(title).setView(panel)
-                .setPositiveButton("درج در عبارت", (dialog, which) -> {
+        final AlertDialog composer = new AlertDialog.Builder(this)
+                .setTitle(title).setView(panel)
+                .setPositiveButton("درج در عبارت", null)
+                .setNegativeButton("لغو", null).create();
+        composer.setOnShowListener(ignored -> composer.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(button -> {
                     String a = first.getText().toString().trim();
                     String b = second.getText().toString().trim();
                     if (a.isEmpty() || (fraction && b.isEmpty()) || (power && b.isEmpty())) {
@@ -365,7 +369,9 @@ public final class MainActivity extends Activity {
                     int from = Math.min(start, end);
                     expression.getText().replace(from, Math.max(start, end), template);
                     expression.setSelection(Math.min(expression.length(), from + template.length()));
-                }).setNegativeButton("لغو", null).show();
+                    composer.dismiss();
+                }));
+        composer.show();
     }
 
     private void addComposerKeypad(LinearLayout panel, EditText first, EditText second,
