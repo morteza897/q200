@@ -18,7 +18,7 @@ public class CalculatorWorkbenchTest {
         Matrix a = Matrix.of(new long[][]{{1,2},{3,4}});
         Matrix b = Matrix.of(new long[][]{{2,0},{1,2}});
         assertEquals("determinant was " + CalculatorWorkbench.determinant(a), 0, CalculatorWorkbench.determinant(a).compareTo(new BigDecimal("-2")));
-        assertEquals(0, CalculatorWorkbench.multiplyMatrices(a,b).get(0,0).compareTo(new BigDecimal("4")));
+        assertEquals("matrix product was " + CalculatorWorkbench.multiplyMatrices(a,b).get(0,0), 0, CalculatorWorkbench.multiplyMatrices(a,b).get(0,0).compareTo(new BigDecimal("4")));
         String complexSum = CalculatorWorkbench.addComplex(
                 ComplexNumber.of(1,2), ComplexNumber.of(3,4)).toString();
         assertEquals("complex sum was " + complexSum, "4 + 6i", complexSum);
@@ -63,5 +63,44 @@ public class CalculatorWorkbenchTest {
                 new BigDecimal("1"), new BigDecimal("2"), new BigDecimal("2"), new BigDecimal("3")));
         assertEquals(new BigDecimal("2"), s.median());
         assertEquals(new BigDecimal("2"), s.modes().get(0));
+    }
+
+    @Test public void exactFractionParserSupportsImplicitMultiplicationRootsAndFactorials() {
+        FractionExpressionEngine fractions = new FractionExpressionEngine();
+        assertEquals("3/2", fractions.evaluate("2(3/4)").toString());
+        assertEquals("3/4", fractions.evaluate("√(9/16)").toString());
+        assertEquals("9/10", fractions.evaluate("sqrt(81/100)").toString());
+        assertEquals("6", fractions.evaluate("3!").toString());
+        assertEquals("64", fractions.evaluate("2^3!").toString());
+        assertEquals("1/2", fractions.evaluate("۲(۱/۴)").toString());
+    }
+
+    @Test(expected = CalculatorException.class)
+    public void exactFractionParserRejectsNonPerfectSquareRoot() {
+        new FractionExpressionEngine().evaluate("√(2)");
+    }
+
+    @Test public void expandedMatrixPolynomialAndStatisticsOperationsWork() {
+        Matrix identity = CalculatorWorkbench.identityMatrix(2);
+        assertEquals(0, CalculatorWorkbench.matrixTrace(identity).compareTo(new BigDecimal("2")));
+        Matrix scaled = CalculatorWorkbench.scaleMatrix(identity, new BigDecimal("3"));
+        assertEquals(0, scaled.get(1,1).compareTo(new BigDecimal("3")));
+        Polynomial difference = CalculatorWorkbench.subtractPolynomials(
+                Polynomial.of(5,4,3), Polynomial.of(2,1,1));
+        assertEquals(new BigDecimal("3"), difference.coefficient(0));
+        assertEquals(new BigDecimal("3"), difference.coefficient(1));
+        assertEquals(new BigDecimal("2"), difference.coefficient(2));
+    }
+
+    @Test public void statisticsExposeQuartilesAndStandardDeviation() {
+        Statistics s = CalculatorWorkbench.statistics(Arrays.asList(
+                new BigDecimal("1"), new BigDecimal("2"),
+                new BigDecimal("3"), new BigDecimal("4")));
+        assertEquals(0, s.firstQuartile().compareTo(new BigDecimal("1.5")));
+        assertEquals(0, s.thirdQuartile().compareTo(new BigDecimal("3.5")));
+        assertEquals(0, s.standardDeviationPopulation().compareTo(
+                new BigDecimal("1.118033988749894848204586834365638")));
+        assertEquals(0, s.standardDeviationSample().compareTo(
+                new BigDecimal("1.290994448735805628393088466594134")));
     }
 }
