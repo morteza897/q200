@@ -245,6 +245,7 @@ public final class MainActivity extends Activity {
                         lastAnswer == null ? Collections.<String, BigDecimal>emptyMap()
                                 : Collections.singletonMap("ans", lastAnswer));
                 lastAnswer = result.getValue();
+                lastExactAnswer = null;
                 answer.setText(result.toPlainString());
                 saveHistory(entered, result.toPlainString());
             }
