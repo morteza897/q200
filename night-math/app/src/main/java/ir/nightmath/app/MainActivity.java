@@ -657,6 +657,25 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void showToolResult(String result) {
+        TextView output = new TextView(this);
+        output.setText(result);
+        output.setTextColor(Color.WHITE);
+        output.setTextSize(16);
+        output.setTextIsSelectable(true);
+        output.setPadding(dp(16), dp(12), dp(16), dp(12));
+        ScrollView container = new ScrollView(this);
+        container.addView(output);
+        new AlertDialog.Builder(this).setTitle("نتیجه")
+                .setView(container)
+                .setPositiveButton("کپی نتیجه", (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(ClipData.newPlainText("NIGHT MATH result", result));
+                    Toast.makeText(this, "نتیجه کپی شد", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("بستن", null).show();
+    }
+
     private void promptTool(String title, String hint, final ToolAction action) {
         final EditText field = new EditText(this);
         field.setSingleLine(false);
@@ -667,8 +686,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("محاسبه", (dialog, which) -> {
                     try {
                         String result=action.run(field.getText().toString().trim());
-                        new AlertDialog.Builder(this).setTitle("نتیجه")
-                                .setMessage(result).setPositiveButton("باشه",null).show();
+                        showToolResult(result);
                     } catch (Exception error) {
                         Toast.makeText(this, error.getMessage()==null?"ورودی نامعتبر است":error.getMessage(),
                                 Toast.LENGTH_LONG).show();
