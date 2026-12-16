@@ -125,4 +125,16 @@ public class CalculatorWorkbenchTest {
         assertEquals("2", engine.evaluate("floor(2.9)").toPlainString());
         assertEquals("3", engine.evaluate("ceil(2.1)").toPlainString());
     }
+
+    @Test public void floorCeilAndRoundUseDecimalRoundingRules() {
+        ExpressionEngine engine = new ExpressionEngine();
+        assertEquals("-3", engine.evaluate("floor(-2.1)").toPlainString());
+        assertEquals("-2", engine.evaluate("ceil(-2.1)").toPlainString());
+        assertEquals("3", engine.evaluate("round(2.5)").toPlainString());
+    }
+
+    @Test(expected = CalculatorException.class)
+    public void inverseSineRejectsValuesOutsideItsDomain() {
+        new ExpressionEngine().evaluate("asin(2)");
+    }
 }
