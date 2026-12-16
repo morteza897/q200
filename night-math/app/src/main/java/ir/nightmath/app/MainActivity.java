@@ -55,11 +55,13 @@ public final class MainActivity extends Activity {
     private Button angleButton;
     private Button fractionButton;
     private SharedPreferences localStore;
+    private int selectedGrade = 7;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         localStore = getSharedPreferences("night_math_local", MODE_PRIVATE);
         degrees = localStore.getBoolean("degrees", false);
+        selectedGrade = localStore.getInt("selected_grade", 7);
         exactFractionMode = localStore.getBoolean("exact_fraction", false);
         try { memoryValue = new BigDecimal(localStore.getString("memory", "0")); }
         catch (NumberFormatException ignored) { memoryValue = BigDecimal.ZERO; }
@@ -88,6 +90,13 @@ public final class MainActivity extends Activity {
         heading.setGravity(Gravity.CENTER);
         heading.setTextColor(Color.rgb(205, 170, 255));
         root.addView(heading, matchWrap());
+
+        Button gradePicker = new Button(this);
+        updateGradePicker(gradePicker);
+        styleButton(gradePicker, false);
+        gradePicker.setOnClickListener(v -> chooseGrade(gradePicker));
+        root.addView(gradePicker, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)));
 
         expression = new EditText(this);
         expression.setSingleLine(false);
@@ -345,6 +354,24 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void updateGradePicker(Button button) {
+        String[] names = {"اول","دوم","سوم","چهارم","پنجم","ششم",
+                "هفتم","هشتم","نهم","دهم","یازدهم","دوازدهم"};
+        button.setText("پایهٔ من: " + names[Math.max(1, Math.min(12, selectedGrade)) - 1] + "  ✎");
+    }
+
+    private void chooseGrade(Button button) {
+        String[] names = {"اول","دوم","سوم","چهارم","پنجم","ششم",
+                "هفتم","هشتم","نهم","دهم","یازدهم","دوازدهم"};
+        new AlertDialog.Builder(this).setTitle("پایهٔ تحصیلی")
+                .setSingleChoiceItems(names, selectedGrade - 1, (dialog, which) -> {
+                    selectedGrade = which + 1;
+                    localStore.edit().putInt("selected_grade", selectedGrade).apply();
+                    updateGradePicker(button);
+                    dialog.dismiss();
+                }).setNegativeButton("بستن", null).show();
+    }
+
     private static final int REQUEST_QUESTION_PHOTO = 7312;
 
     private void captureQuestionPhoto() {
@@ -407,7 +434,7 @@ public final class MainActivity extends Activity {
         editable.setHint("عبارت یا معادلهٔ ریاضی تشخیص‌داده‌شده");
         new AlertDialog.Builder(this)
                 .setTitle("متن تشخیص‌داده‌شده — قبل از حل بررسی کن")
-                .setMessage("فعلاً حل خودکار برای عبارت‌ها و محاسبات ریاضی پشتیبانی می‌شود. اگر OCR اشتباه خوانده، متن را اصلاح کن.")
+                .setMessage("پایهٔ انتخاب‌شده: " + selectedGrade + " | در این نسخه تشخیص آفلاین متن و محاسبهٔ عبارت‌های ریاضی فعال است؛ حل مسئله‌های متنی و هندسه از روی عکس هنوز در حال توسعه است. اگر OCR اشتباه خوانده، متن را اصلاح کن.")
                 .setView(editable)
                 .setPositiveButton("حل سؤال", (dialog, which) -> {
                     String question = editable.getText().toString().trim();
