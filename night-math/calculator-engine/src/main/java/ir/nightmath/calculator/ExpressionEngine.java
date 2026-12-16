@@ -94,10 +94,6 @@ public final class ExpressionEngine {
                 BigDecimal d = parseUnary();
                 if (d.compareTo(ZERO) == 0) fail("تقسیم بر صفر مجاز نیست");
                 v = v.divide(d, MC);
-            } else if (take('%')) {
-                BigDecimal d = parseUnary();
-                if (d.compareTo(ZERO) == 0) fail("باقی‌مانده بر صفر تعریف نشده است");
-                v = v.remainder(d, MC);
             } else if (startsPrimary()) {
                 // Standard calculator convention: 2pi, 3(4+1), and 2sin(30).
                 v = v.multiply(parseUnary(), MC);
@@ -147,6 +143,8 @@ public final class ExpressionEngine {
                 BigDecimal f = ONE;
                 for (int i = 2; i <= n; i++) f = f.multiply(BigDecimal.valueOf(i));
                 v = f;
+            } else if (take('%')) {
+                v = v.divide(BigDecimal.valueOf(100), MC);
             } else return v;
         }
     }
