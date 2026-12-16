@@ -130,7 +130,8 @@ public final class MainActivity extends Activity {
             {"4","5","6","×"},
             {"1","2","3","−"},
             {"0",".","(",")"},
-            {"+","−","^","!"},
+            {"□/□","√(","^2","!"},
+            {"+","−","^","%"},
             {"π","e","Ans","√("},
             {"sin(","cos(","tan(","ln("},
             {"asin(","acos(","atan(","log("},
@@ -193,6 +194,12 @@ public final class MainActivity extends Activity {
         }
         int start = Math.max(expression.getSelectionStart(), 0);
         int end = Math.max(expression.getSelectionEnd(), 0);
+        if ("□/□".equals(key)) {
+            String template = "()/()";
+            expression.getText().replace(Math.min(start,end), Math.max(start,end), template);
+            expression.setSelection(Math.min(expression.getText().length(), Math.min(start,end) + 1));
+            return;
+        }
         if ("⌫".equals(key)) {
             if (start == end && start > 0) start--;
             expression.getText().replace(Math.min(start,end), Math.max(start,end), "");
