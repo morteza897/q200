@@ -35,6 +35,9 @@ public class FractionExpressionEngineTest {
     @Test public void factorial() {
         assertEquals("120", engine.evaluate("5!").toString());
     }
+    @Test public void integerRemainder() {
+        assertEquals("1", engine.evaluate("7%3").toString());
+    }
     @Test(expected = ArithmeticException.class) public void rejectsDivisionByZero() {
         engine.evaluate("1/0");
     }
