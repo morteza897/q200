@@ -1,4 +1,4 @@
-name: NIGHT MATH calculator tests only
+name: NIGHT MATH calculator verification (no APK)
 
 on:
   push:
@@ -27,6 +27,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -35,4 +41,7 @@ jobs:
       - name: Run calculator engine tests
         run: gradle -p night-math :calculator-engine:test
 
-      # APK generation is intentionally disabled until the calculator is complete.
+      - name: Compile Android calculator source without packaging
+        run: gradle -p night-math :app:compileGrade7DebugJavaWithJavac
+
+      # No assemble, bundle, APK, or AAB task is run here.
