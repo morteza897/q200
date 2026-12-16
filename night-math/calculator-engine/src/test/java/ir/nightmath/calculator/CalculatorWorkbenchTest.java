@@ -19,8 +19,9 @@ public class CalculatorWorkbenchTest {
         Matrix b = Matrix.of(new long[][]{{2,0},{1,2}});
         assertEquals("determinant was " + CalculatorWorkbench.determinant(a), 0, CalculatorWorkbench.determinant(a).compareTo(new BigDecimal("-2")));
         assertEquals(0, CalculatorWorkbench.multiplyMatrices(a,b).get(0,0).compareTo(new BigDecimal("4")));
-        assertEquals("4 + 6i", CalculatorWorkbench.addComplex(
-                ComplexNumber.of(1,2), ComplexNumber.of(3,4)).toString());
+        String complexSum = CalculatorWorkbench.addComplex(
+                ComplexNumber.of(1,2), ComplexNumber.of(3,4)).toString();
+        assertEquals("complex sum was " + complexSum, "4 + 6i", complexSum);
     }
 
     @Test public void symbolicPolynomialAndInequalityToolsAreExposed() {
