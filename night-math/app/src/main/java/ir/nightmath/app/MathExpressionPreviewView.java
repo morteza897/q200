@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Color;
-import android.graphics.RectF;
 import android.view.View;
 
 import java.util.ArrayList;
@@ -73,6 +72,7 @@ public final class MathExpressionPreviewView extends View {
             return;
         }
 
+        sequenceList.clear();
         Node root = parseSequence(source);
         measure(root, 1f);
         float available = Math.max(1f, getWidth() - 2f * pad);
