@@ -86,6 +86,24 @@ public final class CalculatorWorkbench {
 
     public static Statistics statistics(List<BigDecimal> values) { return new Statistics(values); }
 
+    // Shared geometry API for all six offline grade applications.
+    public static BigDecimal circleArea(BigDecimal radius) { return GeometryCalculator.circleArea(radius); }
+    public static BigDecimal circleCircumference(BigDecimal radius) { return GeometryCalculator.circleCircumference(radius); }
+    public static BigDecimal rectangleArea(BigDecimal length, BigDecimal width) { return GeometryCalculator.rectangleArea(length, width); }
+    public static BigDecimal rectanglePerimeter(BigDecimal length, BigDecimal width) { return GeometryCalculator.rectanglePerimeter(length, width); }
+    public static BigDecimal triangleAreaHeron(BigDecimal a, BigDecimal b, BigDecimal c) { return GeometryCalculator.triangleAreaHeron(a, b, c); }
+    public static BigDecimal pythagoreanHypotenuse(BigDecimal a, BigDecimal b) { return GeometryCalculator.pythagoreanHypotenuse(a, b); }
+    public static BigDecimal cuboidVolume(BigDecimal l, BigDecimal w, BigDecimal h) { return GeometryCalculator.cuboidVolume(l, w, h); }
+    public static BigDecimal cuboidSurfaceArea(BigDecimal l, BigDecimal w, BigDecimal h) { return GeometryCalculator.cuboidSurfaceArea(l, w, h); }
+    public static BigDecimal cylinderVolume(BigDecimal r, BigDecimal h) { return GeometryCalculator.cylinderVolume(r, h); }
+    public static BigDecimal cylinderSurfaceArea(BigDecimal r, BigDecimal h) { return GeometryCalculator.cylinderSurfaceArea(r, h); }
+    public static BigDecimal sphereVolume(BigDecimal r) { return GeometryCalculator.sphereVolume(r); }
+    public static BigDecimal sphereSurfaceArea(BigDecimal r) { return GeometryCalculator.sphereSurfaceArea(r); }
+    public static BigDecimal coneVolume(BigDecimal r, BigDecimal h) { return GeometryCalculator.coneVolume(r, h); }
+    public static BigDecimal coneSurfaceArea(BigDecimal r, BigDecimal h) { return GeometryCalculator.coneSurfaceArea(r, h); }
+    public static BigDecimal trapezoidArea(BigDecimal a, BigDecimal b, BigDecimal h) { return GeometryCalculator.trapezoidArea(a, b, h); }
+    public static BigDecimal regularPolygonInteriorAngleSum(int sides) { return GeometryCalculator.regularPolygonInteriorAngleSum(sides); }
+
     private static Map<String, BigDecimal> singletonVariable(double x) {
         java.util.HashMap<String, BigDecimal> variables = new java.util.HashMap<String, BigDecimal>();
         variables.put("x", BigDecimal.valueOf(x));
