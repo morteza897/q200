@@ -97,6 +97,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
     var javascriptEnabled by remember { mutableStateOf(true) }
     var imagesEnabled by remember { mutableStateOf(true) }
     var pageProgress by remember { mutableIntStateOf(0) }
+    var savedBookmarks by remember { mutableStateOf(storage.bookmarks()) }
     val activeTab = tabs.firstOrNull { it.id == selectedId }
     val currentSelectedId = rememberUpdatedState(selectedId)
     val activeWebView = webViews[selectedId]
