@@ -53,6 +53,7 @@ private fun NightBrowser(context: Context) {
     var showBookmarks by remember { mutableStateOf(false) }
     var showPrivacyInfo by remember { mutableStateOf(false) }
     val activeTab = tabs.firstOrNull { it.id == selectedId }
+    val currentSelectedId = rememberUpdatedState(selectedId)
 
     fun navigate(input: String) {
         val value = input.trim()
@@ -171,9 +172,12 @@ private fun NightBrowser(context: Context) {
                         else super.shouldInterceptRequest(view, request)
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
-                        if (!url.isNullOrBlank()) { address = url; activeTab?.url = url }
+                        if (!url.isNullOrBlank()) {
+                            address = url
+                            tabs.firstOrNull { it.id == currentSelectedId.value }?.url = url
+                        }
                         pageTitle = view?.title ?: "NIGHT BROWSER"
-                        activeTab?.title = pageTitle
+                        tabs.firstOrNull { it.id == currentSelectedId.value }?.title = pageTitle
                     }
                 }
                 setDownloadListener(DownloadListener { url, userAgent, _, mimeType, _ ->
