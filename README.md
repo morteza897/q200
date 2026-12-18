@@ -1,8 +1,14 @@
 # NIGHT BROWSER
 
+## Current development: v0.5.0
+- Added browser settings to toggle JavaScript and automatic image loading.
+- Added a clear-browsing-data action for WebView cache, cookies, form data, history, and site storage while keeping bookmarks.
+- Disabled geolocation and local-file cross-origin access; enabled Android Safe Browsing where supported.
+
+
 A standalone, private-first Android browser app. No account, email, or sign-in is required.
 
-## Features in v0.4
+## Features in v0.5 (includes v0.4 features)
 - Android 7.0+ (API 24), Kotlin and Jetpack Compose
 - Opens web pages inside its own app using Android System WebView
 - Address bar: direct URLs and DuckDuckGo web search

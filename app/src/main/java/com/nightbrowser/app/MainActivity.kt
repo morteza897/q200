@@ -10,6 +10,8 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebStorage
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -57,6 +59,10 @@ private fun NightBrowser(context: Context) {
     var showTabs by remember { mutableStateOf(false) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showPrivacyInfo by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var confirmClearData by remember { mutableStateOf(false) }
+    var javascriptEnabled by remember { mutableStateOf(true) }
+    var imagesEnabled by remember { mutableStateOf(true) }
     var pageProgress by remember { mutableIntStateOf(0) }
     val activeTab = tabs.firstOrNull { it.id == selectedId }
     val currentSelectedId = rememberUpdatedState(selectedId)
@@ -102,11 +108,13 @@ private fun NightBrowser(context: Context) {
         else if (selectedId == tab.id) selectTab(tabs.last())
     }
 
-    BackHandler(enabled = activeWebView?.canGoBack() == true || showTabs || showBookmarks || showPrivacyInfo) {
+    BackHandler(enabled = activeWebView?.canGoBack() == true || showTabs || showBookmarks || showPrivacyInfo || showSettings || confirmClearData) {
         when {
             showTabs -> showTabs = false
             showBookmarks -> showBookmarks = false
             showPrivacyInfo -> showPrivacyInfo = false
+            confirmClearData -> confirmClearData = false
+            showSettings -> showSettings = false
             else -> activeWebView?.goBack()
         }
     }
@@ -141,6 +149,7 @@ private fun NightBrowser(context: Context) {
             TextButton(onClick = { activeTab?.url?.let { storage.addBookmark(it) }; showBookmarks = true }) { Text("☆") }
             TextButton(onClick = { showTabs = true }) { Text("تب‌ها " + tabs.size) }
             TextButton(onClick = { showPrivacyInfo = true }) { Text("حریم خصوصی") }
+            TextButton(onClick = { showSettings = true }) { Text("تنظیمات") }
         }
         if (showTabs) {
             Card(colors = CardDefaults.cardColors(containerColor = NightPanel), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
@@ -185,6 +194,49 @@ private fun NightBrowser(context: Context) {
                 }
             }
         }
+        if (showSettings) {
+            AlertDialog(
+                onDismissRequest = { showSettings = false },
+                containerColor = NightPanel,
+                title = { Text("تنظیمات مرورگر", color = Color.White) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("فعال بودن JavaScript", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = javascriptEnabled, onCheckedChange = { javascriptEnabled = it; activeWebView?.settings?.javaScriptEnabled = it; activeWebView?.reload() })
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("بارگذاری تصاویر", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = imagesEnabled, onCheckedChange = { imagesEnabled = it; activeWebView?.settings?.loadsImagesAutomatically = it; activeWebView?.reload() })
+                        }
+                        Text("موتور نمایش: Android System WebView", color = NightMuted, fontSize = 12.sp)
+                        TextButton(onClick = { confirmClearData = true }) { Text("پاک‌کردن داده‌های مرور") }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSettings = false }) { Text("بستن") } }
+            )
+        }
+        if (confirmClearData) {
+            AlertDialog(
+                onDismissRequest = { confirmClearData = false },
+                containerColor = NightPanel,
+                title = { Text("پاک‌کردن داده‌ها؟", color = Color.White) },
+                text = { Text("کش، تاریخچه داخلی WebView، کوکی‌ها و داده‌های ذخیره‌شده سایت‌ها پاک می‌شوند. نشانک‌ها باقی می‌مانند.", color = Color.White) },
+                dismissButton = { TextButton(onClick = { confirmClearData = false }) { Text("لغو") } },
+                confirmButton = {
+                    TextButton(onClick = {
+                        webViews.values.forEach { it.clearCache(true); it.clearHistory(); it.clearFormData() }
+                        WebStorage.getInstance().deleteAllData()
+                        CookieManager.getInstance().removeAllCookies(null)
+                        CookieManager.getInstance().flush()
+                        storage.clearHistory()
+                        confirmClearData = false
+                        activeWebView?.reload()
+                    }) { Text("پاک کن") }
+                }
+            )
+        }
+
         if (showPrivacyInfo) {
             AlertDialog(
                 onDismissRequest = { showPrivacyInfo = false }, containerColor = NightPanel,
@@ -199,17 +251,21 @@ private fun NightBrowser(context: Context) {
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp),
                 factory = { ctx ->
                     webViews[selectedId] ?: WebView(ctx).apply {
-                        settings.javaScriptEnabled = true
+                        settings.javaScriptEnabled = javascriptEnabled
                         settings.domStorageEnabled = false
                         settings.databaseEnabled = false
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
-                        settings.loadsImagesAutomatically = true
+                        settings.loadsImagesAutomatically = imagesEnabled
                         settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
                         settings.saveFormData = false
                         settings.setSupportMultipleWindows(false)
                         settings.javaScriptCanOpenWindowsAutomatically = false
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        settings.setGeolocationEnabled(false)
+                        settings.allowFileAccessFromFileURLs = false
+                        settings.allowUniversalAccessFromFileURLs = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
                         CookieManager.getInstance().setAcceptCookie(false)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
                         val tabId = selectedId
