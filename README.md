@@ -18,3 +18,5 @@ The rendering engine and its security updates come from Android System WebView o
 
 ## Build
 GitHub Actions runs `gradle assembleDebug` and publishes the debug APK as an Actions artifact when the build succeeds. Minimum Android version: 7.0.
+
+Build fixes are being validated in CI.
