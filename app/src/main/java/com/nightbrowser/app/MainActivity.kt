@@ -118,7 +118,7 @@ private fun NightBrowser(context: Context) {
                         }
                         "Bookmarks" -> LazyColumn { items(storage.bookmarks()) { url -> TextButton(onClick = { navigate(url); showPanel = "" }) { Text(url, maxLines = 1) } } }
                         "Menu" -> {
-                            TextButton(onClick = { privateMode = !privateMode; if (privateMode) { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); webView?.clearCache(true); webView?.clearHistory() }; showPanel = "" }) { Text(if (privateMode) "Turn off private mode" else "New private session") }
+                            TextButton(onClick = { privateMode = !privateMode; CookieManager.getInstance().setAcceptCookie(!privateMode); webView?.let { CookieManager.getInstance().setAcceptThirdPartyCookies(it, !privateMode) }; CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); webView?.clearCache(true); webView?.clearHistory(); showPanel = "" }) { Text(if (privateMode) "Turn off private mode" else "New private session") }
                             TextButton(onClick = { showPanel = "Bookmarks" }) { Text("Bookmarks") }
                             TextButton(onClick = { showPanel = "History" }) { Text("History") }
                             TextButton(onClick = { webView?.clearCache(true); CookieManager.getInstance().removeAllCookies(null); storage.clearHistory() }) { Text("Clear browsing data") }
@@ -169,7 +169,7 @@ private fun NightBrowser(context: Context) {
                             (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
                         }
                     })
-                    if (privateMode) { clearCache(true); clearHistory(); CookieManager.getInstance().removeAllCookies(null) }
+                    if (privateMode) { CookieManager.getInstance().setAcceptCookie(false); CookieManager.getInstance().setAcceptThirdPartyCookies(this, false); clearCache(true); clearHistory(); CookieManager.getInstance().removeAllCookies(null) }
                     loadUrl(activeTab?.url ?: "https://duckduckgo.com")
                     webView = this
                 }
