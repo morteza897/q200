@@ -84,7 +84,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
 private fun desktopUserAgent(context: Context): String {
     val defaultAgent = android.webkit.WebSettings.getDefaultUserAgent(context)
     return defaultAgent.replace("; wv", "").replace(" Mobile", "").replace("Android", "X11; Linux x86_64")
