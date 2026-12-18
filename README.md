@@ -4,6 +4,8 @@ A private-first Android browser built with Kotlin, Jetpack Compose and the Andro
 
 ## Current version: 0.6.1
 
+The home screen opens as a single full-screen search field; after navigation, the web page takes the available screen.
+
 - Android 7.0+ (API 24); rendering and engine security updates are supplied by Android System WebView on the device.
 - Address bar supports direct HTTP/HTTPS URLs and web searches.
 - Search engine selection: DuckDuckGo (default), Google or Bing.
