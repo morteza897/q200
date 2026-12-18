@@ -44,7 +44,10 @@ private val NightPanel = Color(0xFF172131)
 private val NightAccent = Color(0xFF91A4FF)
 private val NightMuted = Color(0xFF9AA8BD)
 private const val HOME_URL = "https://duckduckgo.com"
-private data class BrowserTab(val id: Int, var url: String, var title: String = "تب جدید")
+private class BrowserTab(val id: Int, initialUrl: String, initialTitle: String = "تب جدید") {
+    var url by mutableStateOf(initialUrl)
+    var title by mutableStateOf(initialTitle)
+}
 
 class MainActivity : ComponentActivity() {
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
@@ -81,6 +84,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
 private fun desktopUserAgent(context: Context): String {
     val defaultAgent = android.webkit.WebSettings.getDefaultUserAgent(context)
     return defaultAgent.replace("; wv", "").replace(" Mobile", "").replace("Android", "X11; Linux x86_64")
@@ -99,9 +103,12 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
     var showPrivacyInfo by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var confirmClearData by remember { mutableStateOf(false) }
-    var javascriptEnabled by remember { mutableStateOf(true) }
-    var imagesEnabled by remember { mutableStateOf(true) }
+    var javascriptEnabled by remember { mutableStateOf(storage.javascriptEnabled()) }
+    var imagesEnabled by remember { mutableStateOf(storage.imagesEnabled()) }
     var pageProgress by remember { mutableIntStateOf(0) }
+    var pageError by remember { mutableStateOf<String?>(null) }
+    var searchEngine by remember { mutableStateOf(storage.searchEngine()) }
+    var desktopMode by remember { mutableStateOf(storage.desktopMode()) }
     var savedBookmarks by remember { mutableStateOf(storage.bookmarks()) }
     val activeTab = tabs.firstOrNull { it.id == selectedId }
     val currentSelectedId = rememberUpdatedState(selectedId)
@@ -129,8 +136,16 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
         val target = when {
             value.startsWith("https://", true) || value.startsWith("http://", true) -> value
             value.contains(".") && !value.contains(" ") -> "https://$value"
-            else -> "$HOME_URL/?q=" + Uri.encode(value)
+            else -> {
+                val query = Uri.encode(value)
+                when (searchEngine) {
+                    "Google" -> "https://www.google.com/search?q=$query"
+                    "Bing" -> "https://www.bing.com/search?q=$query"
+                    else -> "$HOME_URL/?q=$query"
+                }
+            }
         }
+        pageError = null
         address = target
         activeTab?.url = target
         webViews[selectedId]?.loadUrl(target)
@@ -199,12 +214,26 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
         if (pageProgress in 1..99) {
             LinearProgressIndicator(progress = { pageProgress / 100f }, modifier = Modifier.fillMaxWidth(), color = NightAccent)
         }
+        pageError?.let { message ->
+            Card(colors = CardDefaults.cardColors(containerColor = NightPanel), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(message, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { pageError = null; activeWebView?.reload() }) { Text("تلاش دوباره") }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (activeWebView?.canGoBack() == true) activeWebView.goBack() }) { Text("‹") }
             TextButton(onClick = { if (activeWebView?.canGoForward() == true) activeWebView.goForward() }) { Text("›") }
             TextButton(onClick = { activeWebView?.reload() }) { Text("↻") }
             TextButton(onClick = { activeTab?.url?.let { storage.addBookmark(it); savedBookmarks = storage.bookmarks() }; showBookmarks = true }) { Text("☆") }
             TextButton(onClick = { showTabs = true }) { Text("تب‌ها " + tabs.size) }
+            TextButton(onClick = {
+                val url = activeTab?.url.orEmpty()
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), "اشتراک‌گذاری لینک")) }
+                }
+            }) { Text("اشتراک") }
             TextButton(onClick = { showPrivacyInfo = true }) { Text("حریم خصوصی") }
             TextButton(onClick = { showSettings = true }) { Text("تنظیمات") }
         }
@@ -260,13 +289,42 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("فعال بودن JavaScript", color = Color.White, modifier = Modifier.weight(1f))
-                            Switch(checked = javascriptEnabled, onCheckedChange = { javascriptEnabled = it; webViews.values.forEach { view -> view.settings.javaScriptEnabled = it; view.reload() } })
+                            Switch(checked = javascriptEnabled, onCheckedChange = { enabled ->
+                                javascriptEnabled = enabled
+                                storage.setJavascriptEnabled(enabled)
+                                webViews.values.forEach { view -> view.settings.javaScriptEnabled = enabled; view.reload() }
+                            })
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("بارگذاری تصاویر", color = Color.White, modifier = Modifier.weight(1f))
-                            Switch(checked = imagesEnabled, onCheckedChange = { imagesEnabled = it; webViews.values.forEach { view -> view.settings.loadsImagesAutomatically = it; view.reload() } })
+                            Switch(checked = imagesEnabled, onCheckedChange = { enabled ->
+                                imagesEnabled = enabled
+                                storage.setImagesEnabled(enabled)
+                                webViews.values.forEach { view -> view.settings.loadsImagesAutomatically = enabled; view.reload() }
+                            })
                         }
                         Text("موتور نمایش: Android System WebView", color = NightMuted, fontSize = 12.sp)
+                        Text("موتور جست‌وجو", color = Color.White)
+                        listOf("DuckDuckGo", "Google", "Bing").forEach { engine ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = searchEngine == engine, onClick = { searchEngine = engine; storage.setSearchEngine(engine) })
+                                Text(engine, color = Color.White, fontSize = 13.sp)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("نمایش دسکتاپ", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = desktopMode, onCheckedChange = { enabled ->
+                                desktopMode = enabled
+                                storage.setDesktopMode(enabled)
+                                webViews.values.forEach { view ->
+                                    view.settings.userAgentString = if (enabled) desktopUserAgent(context) else android.webkit.WebSettings.getDefaultUserAgent(context)
+                                    view.settings.useWideViewPort = enabled
+                                    view.settings.loadWithOverviewMode = enabled
+                                    view.reload()
+                                }
+                            })
+                        }
+                        TextButton(onClick = { runCatching { context.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } }) { Text("مدیریت دانلودها") }
                         TextButton(onClick = { confirmClearData = true }) { Text("پاک‌کردن داده‌های مرور") }
                     }
                 },
@@ -312,6 +370,9 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                         settings.allowFileAccess = false
                         settings.allowContentAccess = true
                         settings.loadsImagesAutomatically = imagesEnabled
+                        settings.userAgentString = if (desktopMode) desktopUserAgent(ctx) else android.webkit.WebSettings.getDefaultUserAgent(ctx)
+                        settings.useWideViewPort = desktopMode
+                        settings.loadWithOverviewMode = desktopMode
                         settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
                         settings.saveFormData = false
                         settings.setSupportMultipleWindows(false)
@@ -341,6 +402,25 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                             }
                         }
                         webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                super.onPageStarted(view, url, favicon)
+                                if (currentSelectedId.value == tabId) pageError = null
+                            }
+
+                            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
+                                super.onReceivedError(view, request, error)
+                                if (request?.isForMainFrame == true && currentSelectedId.value == tabId) {
+                                    pageError = "بارگذاری صفحه انجام نشد. اتصال اینترنت یا نشانی را بررسی کن."
+                                }
+                            }
+
+                            override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?) {
+                                super.onReceivedHttpError(view, request, errorResponse)
+                                if (request?.isForMainFrame == true && currentSelectedId.value == tabId && (errorResponse?.statusCode ?: 200) >= 400) {
+                                    pageError = "سرور پاسخ خطا داد (" + errorResponse?.statusCode + ")."
+                                }
+                            }
+
                             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                                 val scheme = request?.url?.scheme?.lowercase()
                                 if (scheme == "http" || scheme == "https") return false
