@@ -6,7 +6,7 @@ import android.net.Uri
 object PrivacyBlocker {
     private val blockedHosts = setOf(
         "doubleclick.net", "google-analytics.com", "googletagmanager.com",
-        "connect.facebook.net", "pixel.facebook.com", "facebook.com/tr",
+        "connect.facebook.net", "pixel.facebook.com", "googlesyndication.com", "googleadservices.com", "adnxs.com", "taboola.com", "outbrain.com",
         "scorecardresearch.com", "hotjar.com", "clarity.ms",
         "adservice.google.com", "ads-twitter.com"
     )

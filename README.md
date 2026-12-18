@@ -27,3 +27,12 @@ The rendering engine and its security updates come from Android System WebView o
 
 ## Build
 GitHub Actions runs `gradle assembleDebug` and publishes the debug APK as an Actions artifact when the build succeeds. Minimum Android version: 7.0.
+
+
+## Work in progress (no APK build)
+- Added a user-driven Android file picker for website upload fields.
+- Website camera, microphone, and other WebView permission requests are denied by default.
+- SSL certificate errors are explicitly cancelled; non-HTTP schemes are not loaded inside WebView, with safe handoff for mail and phone links.
+- Web pop-up windows are blocked, and WebViews are destroyed with the browser UI to clear in-memory sessions.
+- Download names use Android MIME/URL filename detection.
+- GitHub Actions APK builds are manual-only (`workflow_dispatch`) while browser development continues; no APK is produced by normal pushes.

@@ -2,6 +2,7 @@ package com.nightbrowser.app
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.webkit.CookieManager
@@ -11,8 +12,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebStorage
+import android.webkit.ValueCallback
+import android.webkit.PermissionRequest
+import android.webkit.SslErrorHandler
+import android.webkit.URLUtil
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -37,19 +44,42 @@ private const val HOME_URL = "https://duckduckgo.com"
 private data class BrowserTab(val id: Int, var url: String, var title: String = "تب جدید")
 
 class MainActivity : ComponentActivity() {
+    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private lateinit var filePickerLauncher: ActivityResultLauncher<Intent>
+
+    override fun onDestroy() {
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(false)
+        filePickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val callback = pendingFileChooser
+            pendingFileChooser = null
+            callback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = NightAccent, background = NightBg, surface = NightPanel)) {
-                NightBrowser(this)
+                NightBrowser(this) { callback, params ->
+                    pendingFileChooser?.onReceiveValue(null)
+                    pendingFileChooser = callback
+                    runCatching { filePickerLauncher.launch(params.createIntent()) }
+                        .onFailure {
+                            pendingFileChooser = null
+                            callback.onReceiveValue(null)
+                        }
+                    true
+                }
             }
         }
     }
 }
 
 @Composable
-private fun NightBrowser(context: Context) {
+private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean) {
     val storage = remember { BrowserStorage(context) }
     val tabs = remember { mutableStateListOf(BrowserTab(1, HOME_URL)) }
     val webViews = remember { mutableStateMapOf<Int, WebView>() }
@@ -67,6 +97,22 @@ private fun NightBrowser(context: Context) {
     val activeTab = tabs.firstOrNull { it.id == selectedId }
     val currentSelectedId = rememberUpdatedState(selectedId)
     val activeWebView = webViews[selectedId]
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViews.values.toList().forEach { view ->
+                runCatching {
+                    view.stopLoading()
+                    view.loadUrl("about:blank")
+                    view.clearHistory()
+                    view.destroy()
+                }
+            }
+            webViews.clear()
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+        }
+    }
 
     fun navigate(input: String) {
         val value = input.trim()
@@ -203,11 +249,11 @@ private fun NightBrowser(context: Context) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("فعال بودن JavaScript", color = Color.White, modifier = Modifier.weight(1f))
-                            Switch(checked = javascriptEnabled, onCheckedChange = { javascriptEnabled = it; activeWebView?.settings?.javaScriptEnabled = it; activeWebView?.reload() })
+                            Switch(checked = javascriptEnabled, onCheckedChange = { javascriptEnabled = it; webViews.values.forEach { view -> view.settings.javaScriptEnabled = it; view.reload() } })
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("بارگذاری تصاویر", color = Color.White, modifier = Modifier.weight(1f))
-                            Switch(checked = imagesEnabled, onCheckedChange = { imagesEnabled = it; activeWebView?.settings?.loadsImagesAutomatically = it; activeWebView?.reload() })
+                            Switch(checked = imagesEnabled, onCheckedChange = { imagesEnabled = it; webViews.values.forEach { view -> view.settings.loadsImagesAutomatically = it; view.reload() } })
                         }
                         Text("موتور نمایش: Android System WebView", color = NightMuted, fontSize = 12.sp)
                         TextButton(onClick = { confirmClearData = true }) { Text("پاک‌کردن داده‌های مرور") }
@@ -255,7 +301,7 @@ private fun NightBrowser(context: Context) {
                         settings.domStorageEnabled = false
                         settings.databaseEnabled = false
                         settings.allowFileAccess = false
-                        settings.allowContentAccess = false
+                        settings.allowContentAccess = true
                         settings.loadsImagesAutomatically = imagesEnabled
                         settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
                         settings.saveFormData = false
@@ -273,6 +319,14 @@ private fun NightBrowser(context: Context) {
                             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                 if (currentSelectedId.value == tabId) pageProgress = newProgress
                             }
+                            override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>, fileChooserParams: FileChooserParams): Boolean = openFileChooser(filePathCallback, fileChooserParams)
+
+                            override fun onPermissionRequest(request: PermissionRequest) {
+                                request.deny()
+                            }
+
+                            override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean = false
+
                             override fun onReceivedTitle(view: WebView?, title: String?) {
                                 tabs.firstOrNull { it.id == tabId }?.title = title ?: "تب جدید"
                             }
@@ -280,8 +334,16 @@ private fun NightBrowser(context: Context) {
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                                 val scheme = request?.url?.scheme?.lowercase()
-                                return scheme != "http" && scheme != "https"
+                                if (scheme == "http" || scheme == "https") return false
+                                if (scheme == "mailto" || scheme == "tel") {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, request?.url)) }
+                                }
+                                return true
                             }
+                            override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: android.net.http.SslError?) {
+                                handler?.cancel()
+                            }
+
                             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?) =
                                 if (request?.url?.toString()?.let { PrivacyBlocker.shouldBlock(it) } == true)
                                     android.webkit.WebResourceResponse("text/plain", "utf-8", null)
@@ -298,8 +360,8 @@ private fun NightBrowser(context: Context) {
                         setDownloadListener(DownloadListener { url, userAgent, _, mimeType, contentLength ->
                             runCatching {
                                 val parsed = Uri.parse(url)
-                                val rawName = parsed.lastPathSegment?.takeIf { it.isNotBlank() } ?: "download"
-                                val safeName = rawName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+                                val rawName = URLUtil.guessFileName(url, null, mimeType)
+                                val safeName = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "download" }
                                 val request = DownloadManager.Request(parsed)
                                     .setMimeType(mimeType)
                                     .addRequestHeader("User-Agent", userAgent)
