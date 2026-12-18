@@ -1,6 +1,8 @@
 name: Android build
 on:
   workflow_dispatch:
+  push:
+    branches: [fullscreen-search]
 jobs:
   build:
     runs-on: ubuntu-latest
