@@ -3,7 +3,6 @@ package com.nightbrowser.app
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
-import android.os.Bundle
 import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -15,6 +14,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,140 +29,165 @@ import androidx.compose.ui.viewinterop.AndroidView
 private val NightBg = Color(0xFF090D16)
 private val NightPanel = Color(0xFF172131)
 private val NightAccent = Color(0xFF91A4FF)
+private val NightMuted = Color(0xFF9AA8BD)
+private data class BrowserTab(val id: Int, var url: String, var title: String = "تب جدید")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(false)
-        setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = NightAccent, background = NightBg, surface = NightPanel)) {
-                NightBrowser(this)
-            }
-        }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = NightAccent, background = NightBg, surface = NightPanel)) { NightBrowser(this) } }
     }
 }
 
 @Composable
 private fun NightBrowser(context: Context) {
+    val storage = remember { BrowserStorage(context) }
+    val tabs = remember { mutableStateListOf(BrowserTab(1, "https://duckduckgo.com")) }
+    var selectedId by remember { mutableIntStateOf(1) }
+    var nextId by remember { mutableIntStateOf(2) }
     var address by remember { mutableStateOf("") }
+    var pageTitle by remember { mutableStateOf("NIGHT BROWSER") }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var privateMode by remember { mutableStateOf(true) }
-    var pageTitle by remember { mutableStateOf("جست‌وجوی خصوصی") }
-    var showInfo by remember { mutableStateOf(false) }
+    var showTabs by remember { mutableStateOf(false) }
+    var showBookmarks by remember { mutableStateOf(false) }
+    var showPrivacyInfo by remember { mutableStateOf(false) }
+    val activeTab = tabs.firstOrNull { it.id == selectedId }
 
-    fun go(input: String) {
+    fun navigate(input: String) {
         val value = input.trim()
-        if (value.isEmpty()) return
+        if (value.isBlank()) return
         val target = when {
             value.startsWith("https://") || value.startsWith("http://") -> value
             value.contains(".") && !value.contains(" ") -> "https://$value"
             else -> "https://duckduckgo.com/?q=" + Uri.encode(value)
         }
         address = target
+        activeTab?.url = target
         webView?.loadUrl(target)
     }
-
-    BackHandler(enabled = webView?.canGoBack() == true || showInfo) {
-        if (showInfo) showInfo = false else webView?.goBack()
+    fun addTab() {
+        val tab = BrowserTab(nextId++, "https://duckduckgo.com")
+        tabs.add(tab); selectedId = tab.id; address = tab.url; webView?.loadUrl(tab.url)
+    }
+    fun selectTab(tab: BrowserTab) {
+        selectedId = tab.id; address = tab.url; webView?.loadUrl(tab.url)
     }
 
-    Column(Modifier.fillMaxSize().background(NightBg).padding(10.dp)) {
+    BackHandler(enabled = webView?.canGoBack() == true || showTabs || showBookmarks || showPrivacyInfo) {
+        when {
+            showTabs -> showTabs = false
+            showBookmarks -> showBookmarks = false
+            showPrivacyInfo -> showPrivacyInfo = false
+            else -> webView?.goBack()
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(NightBg).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("NIGHT", color = Color.White, fontSize = 23.sp)
-            Spacer(Modifier.width(6.dp))
-            Text("BROWSER", color = NightAccent, fontSize = 11.sp)
-            Spacer(Modifier.weight(1f))
-            Text("بدون حساب کاربری", color = Color(0xFFB7C2D5), fontSize = 11.sp)
+            Spacer(Modifier.width(6.dp)); Text("BROWSER", color = NightAccent, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f)); Text("بدون حساب • خصوصی", color = NightMuted, fontSize = 10.sp)
         }
         Row(Modifier.fillMaxWidth().background(NightPanel, RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text("جست‌وجو یا واردکردن آدرس") },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedBorderColor = NightAccent,
-                    unfocusedBorderColor = Color.Transparent
-                )
-            )
-            Spacer(Modifier.width(6.dp))
-            Button(onClick = { go(address) }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("برو") }
+            OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f), singleLine = true,
+                placeholder = { Text("جست‌وجو یا آدرس سایت") },
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = NightAccent, unfocusedBorderColor = Color.Transparent))
+            Spacer(Modifier.width(6.dp)); Button(onClick = { navigate(address) }) { Text("برو") }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (webView?.canGoBack() == true) webView?.goBack() }) { Text("قبلی") }
-            TextButton(onClick = { if (webView?.canGoForward() == true) webView?.goForward() }) { Text("بعدی") }
-            TextButton(onClick = { webView?.reload() }) { Text("تازه‌سازی") }
-            TextButton(onClick = {
-                privateMode = !privateMode
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-                webView?.clearCache(true)
-                webView?.clearHistory()
-                CookieManager.getInstance().setAcceptCookie(!privateMode)
-                webView?.let { CookieManager.getInstance().setAcceptThirdPartyCookies(it, false) }
-            }) { Text(if (privateMode) "حالت عادی" else "حالت خصوصی") }
-            TextButton(onClick = { showInfo = !showInfo }) { Text("راهنما") }
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { if (webView?.canGoBack() == true) webView?.goBack() }) { Text("‹") }
+            TextButton(onClick = { if (webView?.canGoForward() == true) webView?.goForward() }) { Text("›") }
+            TextButton(onClick = { webView?.reload() }) { Text("↻") }
+            TextButton(onClick = { activeTab?.url?.let { storage.addBookmark(it) }; showBookmarks = true }) { Text("☆") }
+            TextButton(onClick = { showTabs = true }) { Text("تب‌ها " + tabs.size) }
+            TextButton(onClick = { showPrivacyInfo = true }) { Text("حریم خصوصی") }
         }
-        if (showInfo) {
+        if (showTabs) {
             Card(colors = CardDefaults.cardColors(containerColor = NightPanel), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                Text(
-                    "این برنامه حساب کاربری یا ایمیل نمی‌خواهد و جست‌وجوها را در تاریخچهٔ محلی برنامه ذخیره نمی‌کند. موتور جست‌وجو و اپراتور اینترنت ممکن است درخواست‌ها و IP را ببینند؛ برای پنهان‌کردن IP باید VPN معتبر را جداگانه فعال کنید.",
-                    color = Color.White,
-                    modifier = Modifier.padding(12.dp),
-                    fontSize = 12.sp
-                )
-            }
-        }
-        AndroidView(
-            modifier = Modifier.fillMaxSize().padding(top = 4.dp),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = false
-                    settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
-                    settings.saveFormData = false
-                    settings.databaseEnabled = false
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.loadsImagesAutomatically = true
-                    settings.setSupportMultipleWindows(false)
-                    settings.javaScriptCanOpenWindowsAutomatically = false
-                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    CookieManager.getInstance().setAcceptCookie(false)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
-                        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?) =
-                            if (request?.url?.toString()?.let { PrivacyBlocker.shouldBlock(it) } == true)
-                                android.webkit.WebResourceResponse("text/plain", "utf-8", null)
-                            else super.shouldInterceptRequest(view, request)
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            if (!url.isNullOrBlank()) address = url
-                            pageTitle = view?.title ?: "NIGHT BROWSER"
+                Column(Modifier.padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("تب‌های باز", color = Color.White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { addTab(); showTabs = false }) { Text("+ تب جدید") }
+                        TextButton(onClick = { showTabs = false }) { Text("بستن") }
+                    }
+                    LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
+                        items(tabs, key = { it.id }) { tab ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { selectTab(tab); showTabs = false }, modifier = Modifier.weight(1f)) {
+                                    Text(tab.title.ifBlank { tab.url }, color = if (tab.id == selectedId) NightAccent else Color.White, maxLines = 1)
+                                }
+                                TextButton(onClick = {
+                                    tabs.remove(tab)
+                                    if (tabs.isEmpty()) addTab() else if (selectedId == tab.id) selectTab(tabs.first())
+                                }) { Text("×") }
+                            }
                         }
                     }
-                    setDownloadListener(DownloadListener { url, userAgent, _, mimeType, _ ->
-                        runCatching {
-                            val request = DownloadManager.Request(Uri.parse(url))
-                                .setMimeType(mimeType)
-                                .addRequestHeader("User-Agent", userAgent)
-                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "night-" + System.currentTimeMillis())
-                            (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                        }
-                    })
-                    clearCache(true)
-                    clearHistory()
-                    loadUrl("https://duckduckgo.com")
-                    webView = this
                 }
-            },
-            update = { webView = it }
-        )
-        Text(if (privateMode) "حالت خصوصی • ذخیره‌نشدن جست‌وجو در برنامه" else pageTitle, color = Color(0xFF9AA8BD), fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(4.dp))
+            }
+        }
+        if (showBookmarks) {
+            Card(colors = CardDefaults.cardColors(containerColor = NightPanel), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                Column(Modifier.padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("نشانک‌ها", color = Color.White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showBookmarks = false }) { Text("بستن") }
+                    }
+                    val saved = storage.bookmarks()
+                    if (saved.isEmpty()) Text("هنوز نشانی ذخیره نشده است.", color = NightMuted, fontSize = 12.sp)
+                    LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
+                        items(saved) { url -> TextButton(onClick = { navigate(url); showBookmarks = false }) { Text(url, color = Color.White, maxLines = 1) } }
+                    }
+                }
+            }
+        }
+        if (showPrivacyInfo) {
+            AlertDialog(onDismissRequest = { showPrivacyInfo = false }, containerColor = NightPanel,
+                title = { Text("حریم خصوصی NIGHT", color = Color.White) },
+                text = { Text("برنامه حساب یا ایمیل نمی‌خواهد و تاریخچه جست‌وجو را ذخیره نمی‌کند. کوکی‌ها، ذخیره‌سازی سایت و کش دیسک غیرفعال‌اند. وب‌سایت و ارائه‌دهنده اینترنت هنوز ممکن است IP و درخواست‌ها را ببینند؛ این مرورگر IP را مخفی نمی‌کند.", color = Color.White) },
+                confirmButton = { TextButton(onClick = { showPrivacyInfo = false }) { Text("متوجه شدم") } })
+        }
+
+        AndroidView(modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp), factory = { ctx ->
+            WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = false
+                settings.databaseEnabled = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                settings.loadsImagesAutomatically = true
+                settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+                settings.saveFormData = false
+                settings.setSupportMultipleWindows(false)
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                CookieManager.getInstance().setAcceptCookie(false)
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
+                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?) =
+                        if (request?.url?.toString()?.let { PrivacyBlocker.shouldBlock(it) } == true) android.webkit.WebResourceResponse("text/plain", "utf-8", null)
+                        else super.shouldInterceptRequest(view, request)
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        if (!url.isNullOrBlank()) { address = url; activeTab?.url = url }
+                        pageTitle = view?.title ?: "NIGHT BROWSER"
+                        activeTab?.title = pageTitle
+                    }
+                }
+                setDownloadListener(DownloadListener { url, userAgent, _, mimeType, _ ->
+                    runCatching {
+                        val request = DownloadManager.Request(Uri.parse(url)).setMimeType(mimeType)
+                            .addRequestHeader("User-Agent", userAgent)
+                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "night-" + System.currentTimeMillis())
+                        (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                    }
+                })
+                clearCache(true); clearHistory(); loadUrl("https://duckduckgo.com"); webView = this
+            }
+        }, update = { webView = it })
+        Text("حالت خصوصی • تاریخچه ذخیره نمی‌شود", color = NightMuted, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(4.dp))
     }
 }
