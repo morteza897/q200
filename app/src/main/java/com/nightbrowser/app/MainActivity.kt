@@ -120,7 +120,9 @@ private fun NightBrowser(context: Context) {
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
+                    settings.domStorageEnabled = false
+                    settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+                    settings.saveFormData = false
                     settings.databaseEnabled = false
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
