@@ -3,10 +3,10 @@ package com.nightbrowser.app
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
-import android.os.Bundle
 import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -31,10 +31,11 @@ private val NightBg = Color(0xFF090D16)
 private val NightPanel = Color(0xFF172131)
 private val NightAccent = Color(0xFF91A4FF)
 private val NightMuted = Color(0xFF9AA8BD)
+private const val HOME_URL = "https://duckduckgo.com"
 private data class BrowserTab(val id: Int, var url: String, var title: String = "تب جدید")
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(false)
         setContent {
@@ -48,51 +49,65 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NightBrowser(context: Context) {
     val storage = remember { BrowserStorage(context) }
-    val tabs = remember { mutableStateListOf(BrowserTab(1, "https://duckduckgo.com")) }
+    val tabs = remember { mutableStateListOf(BrowserTab(1, HOME_URL)) }
+    val webViews = remember { mutableStateMapOf<Int, WebView>() }
     var selectedId by remember { mutableIntStateOf(1) }
     var nextId by remember { mutableIntStateOf(2) }
     var address by remember { mutableStateOf("") }
-    var pageTitle by remember { mutableStateOf("NIGHT BROWSER") }
-    var webView by remember { mutableStateOf<WebView?>(null) }
     var showTabs by remember { mutableStateOf(false) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showPrivacyInfo by remember { mutableStateOf(false) }
+    var pageProgress by remember { mutableIntStateOf(0) }
     val activeTab = tabs.firstOrNull { it.id == selectedId }
     val currentSelectedId = rememberUpdatedState(selectedId)
+    val activeWebView = webViews[selectedId]
 
     fun navigate(input: String) {
         val value = input.trim()
         if (value.isBlank()) return
         val target = when {
-            value.startsWith("https://") || value.startsWith("http://") -> value
+            value.startsWith("https://", true) || value.startsWith("http://", true) -> value
             value.contains(".") && !value.contains(" ") -> "https://$value"
-            else -> "https://duckduckgo.com/?q=" + Uri.encode(value)
+            else -> "$HOME_URL/?q=" + Uri.encode(value)
         }
         address = target
         activeTab?.url = target
-        webView?.loadUrl(target)
+        webViews[selectedId]?.loadUrl(target)
     }
 
     fun addTab() {
-        val tab = BrowserTab(nextId++, "https://duckduckgo.com")
+        val tab = BrowserTab(nextId++, HOME_URL)
         tabs.add(tab)
         selectedId = tab.id
-        address = tab.url
-        webView?.loadUrl(tab.url)
+        address = ""
+        pageProgress = 0
+        showTabs = false
     }
 
     fun selectTab(tab: BrowserTab) {
         selectedId = tab.id
         address = tab.url
-        webView?.loadUrl(tab.url)
+        pageProgress = 0
+        showTabs = false
     }
 
-    BackHandler(enabled = webView?.canGoBack() == true || showTabs || showBookmarks || showPrivacyInfo) {
+    fun closeTab(tab: BrowserTab) {
+        webViews.remove(tab.id)?.let { view ->
+            view.stopLoading()
+            view.loadUrl("about:blank")
+            view.destroy()
+        }
+        tabs.remove(tab)
+        if (tabs.isEmpty()) addTab()
+        else if (selectedId == tab.id) selectTab(tabs.last())
+    }
+
+    BackHandler(enabled = activeWebView?.canGoBack() == true || showTabs || showBookmarks || showPrivacyInfo) {
         when {
             showTabs -> showTabs = false
             showBookmarks -> showBookmarks = false
             showPrivacyInfo -> showPrivacyInfo = false
-            else -> webView?.goBack()
+            else -> activeWebView?.goBack()
         }
     }
 
@@ -116,10 +131,13 @@ private fun NightBrowser(context: Context) {
             Spacer(Modifier.width(6.dp))
             Button(onClick = { navigate(address) }) { Text("برو") }
         }
+        if (pageProgress in 1..99) {
+            LinearProgressIndicator(progress = { pageProgress / 100f }, modifier = Modifier.fillMaxWidth(), color = NightAccent)
+        }
         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (webView?.canGoBack() == true) webView?.goBack() }) { Text("‹") }
-            TextButton(onClick = { if (webView?.canGoForward() == true) webView?.goForward() }) { Text("›") }
-            TextButton(onClick = { webView?.reload() }) { Text("↻") }
+            TextButton(onClick = { if (activeWebView?.canGoBack() == true) activeWebView.goBack() }) { Text("‹") }
+            TextButton(onClick = { if (activeWebView?.canGoForward() == true) activeWebView.goForward() }) { Text("›") }
+            TextButton(onClick = { activeWebView?.reload() }) { Text("↻") }
             TextButton(onClick = { activeTab?.url?.let { storage.addBookmark(it) }; showBookmarks = true }) { Text("☆") }
             TextButton(onClick = { showTabs = true }) { Text("تب‌ها " + tabs.size) }
             TextButton(onClick = { showPrivacyInfo = true }) { Text("حریم خصوصی") }
@@ -129,20 +147,16 @@ private fun NightBrowser(context: Context) {
                 Column(Modifier.padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("تب‌های باز", color = Color.White, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { addTab(); showTabs = false }) { Text("+ تب جدید") }
+                        TextButton(onClick = { addTab() }) { Text("+ تب جدید") }
                         TextButton(onClick = { showTabs = false }) { Text("بستن") }
                     }
                     LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
                         items(tabs, key = { it.id }) { tab ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { selectTab(tab); showTabs = false }, modifier = Modifier.weight(1f)) {
+                                TextButton(onClick = { selectTab(tab) }, modifier = Modifier.weight(1f)) {
                                     Text(tab.title.ifBlank { tab.url }, color = if (tab.id == selectedId) NightAccent else Color.White, maxLines = 1)
                                 }
-                                TextButton(onClick = {
-                                    tabs.remove(tab)
-                                    if (tabs.isEmpty()) addTab()
-                                    else if (selectedId == tab.id) selectTab(tabs.first())
-                                }) { Text("×") }
+                                TextButton(onClick = { closeTab(tab) }) { Text("×") }
                             }
                         }
                     }
@@ -180,58 +194,75 @@ private fun NightBrowser(context: Context) {
             )
         }
 
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = false
-                    settings.databaseEnabled = false
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.loadsImagesAutomatically = true
-                    settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
-                    settings.saveFormData = false
-                    settings.setSupportMultipleWindows(false)
-                    settings.javaScriptCanOpenWindowsAutomatically = false
-                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    CookieManager.getInstance().setAcceptCookie(false)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
-
-                        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?) =
-                            if (request?.url?.toString()?.let { PrivacyBlocker.shouldBlock(it) } == true)
-                                android.webkit.WebResourceResponse("text/plain", "utf-8", null)
-                            else super.shouldInterceptRequest(view, request)
-
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            if (!url.isNullOrBlank()) {
-                                address = url
-                                tabs.firstOrNull { it.id == currentSelectedId.value }?.url = url
+        key(selectedId) {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp),
+                factory = { ctx ->
+                    webViews[selectedId] ?: WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = false
+                        settings.databaseEnabled = false
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.loadsImagesAutomatically = true
+                        settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+                        settings.saveFormData = false
+                        settings.setSupportMultipleWindows(false)
+                        settings.javaScriptCanOpenWindowsAutomatically = false
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        CookieManager.getInstance().setAcceptCookie(false)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                        val tabId = selectedId
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                if (currentSelectedId.value == tabId) pageProgress = newProgress
                             }
-                            pageTitle = view?.title ?: "NIGHT BROWSER"
-                            tabs.firstOrNull { it.id == currentSelectedId.value }?.title = pageTitle
+                            override fun onReceivedTitle(view: WebView?, title: String?) {
+                                tabs.firstOrNull { it.id == tabId }?.title = title ?: "تب جدید"
+                            }
                         }
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                val scheme = request?.url?.scheme?.lowercase()
+                                return scheme != "http" && scheme != "https"
+                            }
+                            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?) =
+                                if (request?.url?.toString()?.let { PrivacyBlocker.shouldBlock(it) } == true)
+                                    android.webkit.WebResourceResponse("text/plain", "utf-8", null)
+                                else super.shouldInterceptRequest(view, request)
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                val tab = tabs.firstOrNull { it.id == tabId }
+                                if (!url.isNullOrBlank() && tab != null) {
+                                    tab.url = url
+                                    if (currentSelectedId.value == tabId) address = url
+                                }
+                            }
+                        }
+                        setDownloadListener(DownloadListener { url, userAgent, _, mimeType, contentLength ->
+                            runCatching {
+                                val parsed = Uri.parse(url)
+                                val rawName = parsed.lastPathSegment?.takeIf { it.isNotBlank() } ?: "download"
+                                val safeName = rawName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+                                val request = DownloadManager.Request(parsed)
+                                    .setMimeType(mimeType)
+                                    .addRequestHeader("User-Agent", userAgent)
+                                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                    .setTitle(safeName)
+                                    .setDescription("NIGHT BROWSER")
+                                    .setDestinationInExternalFilesDir(ctx, Environment.DIRECTORY_DOWNLOADS, safeName)
+                                (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                            }
+                        })
+                        clearCache(true)
+                        clearHistory()
+                        loadUrl(HOME_URL)
+                        webViews[selectedId] = this
                     }
-                    setDownloadListener(DownloadListener { url, userAgent, _, mimeType, _ ->
-                        runCatching {
-                            val request = DownloadManager.Request(Uri.parse(url)).setMimeType(mimeType)
-                                .addRequestHeader("User-Agent", userAgent)
-                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "night-" + System.currentTimeMillis())
-                            (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                        }
-                    })
-                    clearCache(true)
-                    clearHistory()
-                    loadUrl("https://duckduckgo.com")
-                    webView = this
-                }
-            },
-            update = { webView = it }
-        )
+                },
+                update = { webViews[selectedId] = it }
+            )
+        }
         Text("حالت خصوصی • تاریخچه ذخیره نمی‌شود", color = NightMuted, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(4.dp))
     }
 }
