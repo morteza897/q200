@@ -43,7 +43,7 @@ private val NightBg = Color(0xFF090D16)
 private val NightPanel = Color(0xFF172131)
 private val NightAccent = Color(0xFF91A4FF)
 private val NightMuted = Color(0xFF9AA8BD)
-private const val HOME_URL = "https://duckduckgo.com"
+private const val HOME_URL = ""
 private class BrowserTab(val id: Int, initialUrl: String, initialTitle: String = "تب جدید") {
     var url by mutableStateOf(initialUrl)
     var title by mutableStateOf(initialTitle)
@@ -97,6 +97,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
     var selectedId by remember { mutableIntStateOf(1) }
     var nextId by remember { mutableIntStateOf(2) }
     var address by remember { mutableStateOf("") }
+    var hasNavigated by remember { mutableStateOf(false) }
     var showTabs by remember { mutableStateOf(false) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showPrivacyInfo by remember { mutableStateOf(false) }
@@ -145,6 +146,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
             }
         }
         pageError = null
+        hasNavigated = true
         address = target
         activeTab?.url = target
         webViews[selectedId]?.loadUrl(target)
@@ -189,7 +191,8 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
     }
 
     Column(Modifier.fillMaxSize().background(NightBg).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!hasNavigated) Spacer(Modifier.weight(1f))
+        if (false) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("NIGHT", color = Color.White, fontSize = 23.sp)
             Spacer(Modifier.width(6.dp))
             Text("BROWSER", color = NightAccent, fontSize = 11.sp)
@@ -210,10 +213,10 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
             Spacer(Modifier.width(6.dp))
             Button(onClick = { navigate(address) }) { Text("برو") }
         }
-        if (pageProgress in 1..99) {
+        if (hasNavigated && pageProgress in 1..99) {
             LinearProgressIndicator(progress = { pageProgress / 100f }, modifier = Modifier.fillMaxWidth(), color = NightAccent)
         }
-        pageError?.let { message ->
+        if (hasNavigated) pageError?.let { message ->
             Card(colors = CardDefaults.cardColors(containerColor = NightPanel), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(message, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
@@ -221,7 +224,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        if (false) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (activeWebView?.canGoBack() == true) activeWebView.goBack() }) { Text("‹") }
             TextButton(onClick = { if (activeWebView?.canGoForward() == true) activeWebView.goForward() }) { Text("›") }
             TextButton(onClick = { activeWebView?.reload() }) { Text("↻") }
@@ -236,7 +239,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
             TextButton(onClick = { showPrivacyInfo = true }) { Text("حریم خصوصی") }
             TextButton(onClick = { showSettings = true }) { Text("تنظیمات") }
         }
-        if (showTabs) {
+        if (hasNavigated && showTabs) {
             Card(colors = CardDefaults.cardColors(containerColor = NightPanel), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
                 Column(Modifier.padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -257,7 +260,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                 }
             }
         }
-        if (showBookmarks) {
+        if (hasNavigated && showBookmarks) {
             Card(colors = CardDefaults.cardColors(containerColor = NightPanel), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
                 Column(Modifier.padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -279,7 +282,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                 }
             }
         }
-        if (showSettings) {
+        if (hasNavigated && showSettings) {
             AlertDialog(
                 onDismissRequest = { showSettings = false },
                 containerColor = NightPanel,
@@ -330,7 +333,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                 confirmButton = { TextButton(onClick = { showSettings = false }) { Text("بستن") } }
             )
         }
-        if (confirmClearData) {
+        if (hasNavigated && confirmClearData) {
             AlertDialog(
                 onDismissRequest = { confirmClearData = false },
                 containerColor = NightPanel,
@@ -349,7 +352,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
             )
         }
 
-        if (showPrivacyInfo) {
+        if (hasNavigated && showPrivacyInfo) {
             AlertDialog(
                 onDismissRequest = { showPrivacyInfo = false }, containerColor = NightPanel,
                 title = { Text("حریم خصوصی NIGHT", color = Color.White) },
@@ -358,7 +361,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
             )
         }
 
-        key(selectedId) {
+        if (hasNavigated) key(selectedId) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp),
                 factory = { ctx ->
@@ -462,13 +465,13 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                         })
                         clearCache(true)
                         clearHistory()
-                        loadUrl(HOME_URL)
+                        loadUrl(tabs.firstOrNull { it.id == selectedId }?.url?.takeIf { it.isNotBlank() } ?: "about:blank")
                         webViews[selectedId] = this
                     }
                 },
                 update = { webViews[selectedId] = it }
             )
         }
-        Text("حالت خصوصی • تاریخچه ذخیره نمی‌شود", color = NightMuted, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(4.dp))
+        if (!hasNavigated) Spacer(Modifier.weight(1f))
     }
 }
