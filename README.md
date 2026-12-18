@@ -36,3 +36,12 @@ GitHub Actions runs `gradle assembleDebug` and publishes the debug APK as an Act
 - Web pop-up windows are blocked, and WebViews are destroyed with the browser UI to clear in-memory sessions.
 - Download names use Android MIME/URL filename detection.
 - GitHub Actions APK builds are manual-only (`workflow_dispatch`) while browser development continues; no APK is produced by normal pushes.
+
+
+## نسخه 0.6.0
+- انتخاب موتور جست‌وجو بین DuckDuckGo، Google و Bing (DuckDuckGo پیش‌فرض).
+- حالت نمایش دسکتاپ و مدیریت دانلودهای سیستم.
+- نمایش خطای بارگذاری صفحه و تلاش دوباره، اشتراک‌گذاری لینک و اجرای جست‌وجو با کلید Go صفحه‌کلید.
+- مدیریت بهتر چرخه عمر WebView هنگام بستن تب‌ها و خروج از صفحه.
+- فهرست مسدودسازی تبلیغات/ردیاب‌ها گسترش یافته؛ همچنان محدود و غیرجامع است.
+- تاریخچه مرور در حافظه دائمی ذخیره نمی‌شود.

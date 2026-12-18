@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 
 private val NightBg = Color(0xFF090D16)
 private val NightPanel = Color(0xFF172131)
@@ -177,6 +180,8 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
             OutlinedTextField(
                 value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f), singleLine = true,
                 placeholder = { Text("جست‌وجو یا آدرس سایت") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { navigate(address) }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                     focusedBorderColor = NightAccent, unfocusedBorderColor = Color.Transparent
@@ -192,7 +197,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
             TextButton(onClick = { if (activeWebView?.canGoBack() == true) activeWebView.goBack() }) { Text("‹") }
             TextButton(onClick = { if (activeWebView?.canGoForward() == true) activeWebView.goForward() }) { Text("›") }
             TextButton(onClick = { activeWebView?.reload() }) { Text("↻") }
-            TextButton(onClick = { activeTab?.url?.let { storage.addBookmark(it) }; showBookmarks = true }) { Text("☆") }
+            TextButton(onClick = { activeTab?.url?.let { storage.addBookmark(it); savedBookmarks = storage.bookmarks() }; showBookmarks = true }) { Text("☆") }
             TextButton(onClick = { showTabs = true }) { Text("تب‌ها " + tabs.size) }
             TextButton(onClick = { showPrivacyInfo = true }) { Text("حریم خصوصی") }
             TextButton(onClick = { showSettings = true }) { Text("تنظیمات") }
@@ -225,7 +230,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                         Text("نشانک‌ها", color = Color.White, modifier = Modifier.weight(1f))
                         TextButton(onClick = { showBookmarks = false }) { Text("بستن") }
                     }
-                    val saved = storage.bookmarks()
+                    val saved = savedBookmarks
                     if (saved.isEmpty()) Text("هنوز نشانی ذخیره نشده است.", color = NightMuted, fontSize = 12.sp)
                     LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
                         items(saved) { url ->
@@ -233,7 +238,7 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                                 TextButton(onClick = { navigate(url); showBookmarks = false }, modifier = Modifier.weight(1f)) {
                                     Text(url, color = Color.White, maxLines = 1)
                                 }
-                                TextButton(onClick = { storage.removeBookmark(url) }) { Text("حذف") }
+                                TextButton(onClick = { storage.removeBookmark(url); savedBookmarks = storage.bookmarks() }) { Text("حذف") }
                             }
                         }
                     }
@@ -273,11 +278,9 @@ private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array
                     TextButton(onClick = {
                         webViews.values.forEach { it.clearCache(true); it.clearHistory(); it.clearFormData() }
                         WebStorage.getInstance().deleteAllData()
-                        CookieManager.getInstance().removeAllCookies(null)
-                        CookieManager.getInstance().flush()
                         storage.clearHistory()
+                        CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush(); activeWebView?.reload() }
                         confirmClearData = false
-                        activeWebView?.reload()
                     }) { Text("پاک کن") }
                 }
             )
