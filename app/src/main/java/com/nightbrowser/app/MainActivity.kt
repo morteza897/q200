@@ -81,6 +81,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun desktopUserAgent(context: Context): String {
+    val defaultAgent = android.webkit.WebSettings.getDefaultUserAgent(context)
+    return defaultAgent.replace("; wv", "").replace(" Mobile", "").replace("Android", "X11; Linux x86_64")
+}
+
 @Composable
 private fun NightBrowser(context: Context, openFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean) {
     val storage = remember { BrowserStorage(context) }

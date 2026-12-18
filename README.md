@@ -1,47 +1,38 @@
 # NIGHT BROWSER
 
-## Current development: v0.5.0
-- Added browser settings to toggle JavaScript and automatic image loading.
-- Added a clear-browsing-data action for WebView cache, cookies, form data, history, and site storage while keeping bookmarks.
-- Disabled geolocation and local-file cross-origin access; enabled Android Safe Browsing where supported.
+A private-first Android browser built with Kotlin, Jetpack Compose and the Android System WebView. No account or sign-in is required.
 
+## Current version: 0.6.1
 
-A standalone, private-first Android browser app. No account, email, or sign-in is required.
+- Android 7.0+ (API 24); rendering and engine security updates are supplied by Android System WebView on the device.
+- Address bar supports direct HTTP/HTTPS URLs and web searches.
+- Search engine selection: DuckDuckGo (default), Google or Bing.
+- Multiple tabs, independent WebView instances, tab switching and closing.
+- Back, forward, reload, loading progress and main-page error/retry feedback.
+- Local bookmarks with remove support.
+- Desktop-site mode, link sharing and system download manager integration.
+- Website file-upload picker; WebView camera, microphone and other protected permissions are denied by default.
+- JavaScript, automatic image loading, search engine and desktop mode preferences are saved locally.
+- SSL certificate errors are cancelled; non-HTTP schemes are not opened inside WebView, with safe handoff for mail and phone links.
+- Pop-up windows are blocked; mixed content, local file access, geolocation and third-party cookies are disabled.
+- Small local tracker-host denylist; dark interface.
 
-## Features in v0.5 (includes v0.4 features)
-- Android 7.0+ (API 24), Kotlin and Jetpack Compose
-- Opens web pages inside its own app using Android System WebView
-- Address bar: direct URLs and DuckDuckGo web search
-- Independent WebView session per open tab, with tab switching and closing
-- Back, forward, reload, page loading progress
-- Local bookmarks with remove support
-- Downloads through Android DownloadManager into the app-specific Downloads folder
-- Private-first configuration: no browsing-history recording, cookies disabled, DOM/database storage disabled, form saving disabled, disk cache disabled
-- Small local tracker-host denylist
-- Dark interface
+## Privacy and limitations
 
-## Privacy limits
-Private mode reduces data retained by this app; it does not make browsing invisible. Websites, the search provider, internet providers and network administrators may still see connection metadata and the IP address. This app does not include a VPN, proxy, or independent search index.
+The app does not intentionally save a browsing history. Cookies, DOM/database storage, form saving and WebView disk cache are disabled by default. Bookmarks and browser preferences are stored locally on the device.
 
-The rendering engine and its security updates come from Android System WebView on the device. A separate browser engine would be a much larger project. Some websites may not work correctly because cookies and site storage are disabled.
+Private mode reduces data retained by this app; it does not make browsing anonymous. Websites, search providers, internet providers and network administrators may still see connection metadata and the device IP address. NIGHT BROWSER does not include a VPN, proxy or independent search index. The tracker denylist is limited and is not a complete ad/tracker blocker.
 
-## Build
-GitHub Actions runs `gradle assembleDebug` and publishes the debug APK as an Actions artifact when the build succeeds. Minimum Android version: 7.0.
+Android System WebView is the rendering engine. Its version and security updates depend on the Android device. Some websites may not work correctly when cookies or site storage are disabled. Desktop mode changes the user agent and viewport but cannot guarantee that every site offers a desktop layout.
 
+## Development and checks
 
-## Work in progress (no APK build)
-- Added a user-driven Android file picker for website upload fields.
-- Website camera, microphone, and other WebView permission requests are denied by default.
-- SSL certificate errors are explicitly cancelled; non-HTTP schemes are not loaded inside WebView, with safe handoff for mail and phone links.
-- Web pop-up windows are blocked, and WebViews are destroyed with the browser UI to clear in-memory sessions.
-- Download names use Android MIME/URL filename detection.
-- GitHub Actions APK builds are manual-only (`workflow_dispatch`) while browser development continues; no APK is produced by normal pushes.
+Normal pushes and pull requests run the source-only check:
 
+`gradle compileDebugKotlin`
 
-## نسخه 0.6.0
-- انتخاب موتور جست‌وجو بین DuckDuckGo، Google و Bing (DuckDuckGo پیش‌فرض).
-- حالت نمایش دسکتاپ و مدیریت دانلودهای سیستم.
-- نمایش خطای بارگذاری صفحه و تلاش دوباره، اشتراک‌گذاری لینک و اجرای جست‌وجو با کلید Go صفحه‌کلید.
-- مدیریت بهتر چرخه عمر WebView هنگام بستن تب‌ها و خروج از صفحه.
-- فهرست مسدودسازی تبلیغات/ردیاب‌ها گسترش یافته؛ همچنان محدود و غیرجامع است.
-- تاریخچه مرور در حافظه دائمی ذخیره نمی‌شود.
+This checks Kotlin compilation and does not create an APK. The separate APK workflow is manual-only (`workflow_dispatch`) and must not be run unless an APK build is explicitly requested.
+
+## Device testing still required
+
+The GitHub Actions source check is not a substitute for installing and testing on physical devices. Before release, test on current Android System WebView versions and representative devices, including Huawei devices, for navigation, tabs, uploads, downloads, file permissions, keyboard behavior, rotation, memory pressure and site compatibility.
