@@ -174,7 +174,6 @@ private fun NightHideApp(activity: ComponentActivity) {
                                 .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
                             prompt.authenticate(info)
                         }) { Text("بازکردن با بیومتریک / قفل دستگاه") }
-                    }
                 }
                 "vault" -> Column(Modifier.fillMaxSize().padding(18.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
