@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.cos
@@ -46,7 +47,7 @@ private val Panel = Color(0xFF151321)
 private val Purple = Color(0xFFB77AFF)
 private val Muted = Color(0xFF9993A8)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { NightHideApp(this) }
@@ -54,7 +55,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NightHideApp(activity: ComponentActivity) {
+private fun NightHideApp(activity: FragmentActivity) {
     val context = LocalContext.current
     var bearing by remember { mutableFloatStateOf(0f) }
     val currentBearing by rememberUpdatedState(bearing)
