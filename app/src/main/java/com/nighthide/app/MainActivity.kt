@@ -130,7 +130,7 @@ private fun NightHideApp(activity: FragmentActivity) {
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         captureEnabled = granted
         SecurityStore.setCaptureEnabled(context, granted)
-        message = if (granted) "ثبت عکس پس از رمز اشتباه فعال شد." else "مجوز دوربین داده نشد؛ گاوصندوق بدون عکس کار می‌کند."
+        // Keep camera permission changes silent on the login screen.
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -221,12 +221,10 @@ private fun NightHideApp(activity: FragmentActivity) {
                                 if (captureEnabled && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                                     val capture = cameraCapture
                                     if (capture != null) {
-                                        runCatching { capture() }.onFailure {
-                                            message = "رمز اشتباه بود؛ اما ثبت عکس انجام نشد."
-                                        }
+                                        // Camera capture is intentionally silent.
                                     } else {
                                         pendingCapture = true
-                                        message = "دوربین در حال آماده‌سازی است؛ تلاش ناموفق ثبت شد."
+                                        // Capture will start silently when the camera is ready.
                                     }
                                 }
                                 password = ""
@@ -244,7 +242,6 @@ private fun NightHideApp(activity: FragmentActivity) {
                         }
                         Text("با فعال‌سازی، هنگام خطای رمز و در زمان بازبودن برنامه، دوربین جلو عکس می‌گیرد.", color = Muted, fontSize = 10.sp)
                     } else {
-                        Text("عکس امنیتی پس از رمز اشتباه فعال است. هنگام استفاده از دوربین، نشانگر حریم خصوصی اندروید نمایش داده می‌شود.", color = Purple, fontSize = 11.sp)
                         AttemptCameraCapture(
                             onCaptureReady = {
                                 cameraCapture = it
@@ -253,14 +250,9 @@ private fun NightHideApp(activity: FragmentActivity) {
                                     it()
                                 }
                             },
-                            onCaptureSaved = { message = "عکس امنیتی رمزگذاری و در گاوصندوق ذخیره شد." },
-                            onCaptureError = { message = "ثبت عکس انجام نشد: $it" }
+                            onCaptureSaved = { },
+                            onCaptureError = { }
                         )
-                        TextButton(onClick = {
-                            captureEnabled = false
-                            SecurityStore.setCaptureEnabled(context, false)
-                            cameraCapture = null
-                        }) { Text("غیرفعال‌کردن دوربین", color = Muted) }
                     }
                     val recentAttempts = SecurityStore.log(context).take(5)
                     if (recentAttempts.isNotEmpty()) {
