@@ -7,7 +7,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,18 +67,22 @@ private fun NightHideApp(activity: FragmentActivity) {
 
     DisposableEffect(context) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val rotationSensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val fallbackSensor = if (rotationSensor == null) manager.getDefaultSensor(Sensor.TYPE_ORIENTATION) else null
         val listener = object : SensorEventListener {
             private val matrix = FloatArray(9)
             private val orientation = FloatArray(3)
             override fun onSensorChanged(event: SensorEvent) {
-                SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                SensorManager.getOrientation(matrix, orientation)
-                bearing = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
+                val azimuth = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                    SensorManager.getOrientation(matrix, orientation)
+                    orientation[0]
+                } else event.values[0] * (Math.PI.toFloat() / 180f)
+                bearing = (Math.toDegrees(azimuth.toDouble()).toFloat() + 360f) % 360f
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        (rotationSensor ?: fallbackSensor)?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
         onDispose { manager.unregisterListener(listener) }
     }
 
@@ -164,6 +167,18 @@ private fun NightHideApp(activity: FragmentActivity) {
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("باز کردن") }
                     Text(message, color = Purple)
+                    val recentAttempts = SecurityStore.log(context).take(5)
+                    if (recentAttempts.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        Text("گزارش آخرین تلاش‌ها", color = Muted, fontSize = 12.sp)
+                        recentAttempts.forEach { (attempt, timestamp) ->
+                            Text(
+                                "تلاش $attempt  •  ${DateFormat.getDateTimeInstance().format(Date(timestamp))}",
+                                color = Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
                     if (SecurityStore.isLocked(context)) {
                         Spacer(Modifier.height(10.dp))
                         Button(onClick = {
