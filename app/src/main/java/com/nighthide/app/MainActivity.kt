@@ -293,6 +293,64 @@ private fun NightHideApp(activity: FragmentActivity) {
     }
 }
 
+
+@Composable
+private fun AttemptCameraPreview(
+    onCaptureReady: ((() -> Unit)?) -> Unit,
+    onCaptureSaved: () -> Unit,
+    onCaptureError: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+
+    DisposableEffect(lifecycleOwner) {
+        val executor = ContextCompat.getMainExecutor(context)
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        var provider: ProcessCameraProvider? = null
+        providerFuture.addListener({
+            runCatching {
+                provider = providerFuture.get()
+                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                val imageCapture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                provider?.unbindAll()
+                provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, imageCapture)
+                onCaptureReady {
+                    val file = File(context.cacheDir, "attempt-" + System.currentTimeMillis() + ".jpg")
+                    val options = ImageCapture.OutputFileOptions.Builder(file).build()
+                    imageCapture.takePicture(options, executor, object : ImageCapture.OnImageSavedCallback {
+                        override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                            runCatching {
+                                VaultStore.add(context, "Security-" + System.currentTimeMillis() + ".jpg", "image/jpeg", file.readBytes())
+                                file.delete()
+                                onCaptureSaved()
+                            }.onFailure {
+                                file.delete()
+                                onCaptureError(it.message ?: "storage error")
+                            }
+                        }
+                        override fun onError(exception: ImageCaptureException) {
+                            file.delete()
+                            onCaptureError(exception.message ?: "camera error")
+                        }
+                    })
+                }
+            }.onFailure {
+                onCaptureReady(null)
+                onCaptureError(it.message ?: "camera unavailable")
+            }
+        }, executor)
+        onDispose {
+            provider?.unbindAll()
+            onCaptureReady(null)
+        }
+    }
+
+    AndroidView(
+        factory = { previewView },
+        modifier = Modifier.size(width = 132.dp, height = 150.dp).background(Panel, RoundedCornerShape(12.dp))
+    )
+}
 @Composable
 private fun Brand() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
