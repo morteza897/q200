@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
 private fun NightHideApp(activity: ComponentActivity) {
     val context = LocalContext.current
     var bearing by remember { mutableFloatStateOf(0f) }
+    val currentBearing by rememberUpdatedState(bearing)
     var screen by remember { mutableStateOf(if (SecurityStore.hasPassword(context)) "compass" else "setup") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -126,12 +127,12 @@ private fun NightHideApp(activity: ComponentActivity) {
                     Spacer(Modifier.height(22.dp))
                     Text("COMPASS", color = Muted, letterSpacing = 5.sp, fontSize = 12.sp)
                     Spacer(Modifier.height(18.dp))
-                    CompassFace(bearing, Modifier.size(300.dp).pointerInput(bearing) {
+                    CompassFace(bearing, Modifier.size(300.dp).pointerInput(Unit) {
                         var drag = 0f
                         detectHorizontalDragGestures(
                             onHorizontalDrag = { change, amount -> drag += amount; change.consume() },
                             onDragEnd = {
-                                val north = bearing <= 12f || bearing >= 348f
+                                val north = currentBearing <= 12f || currentBearing >= 348f
                                 if (north && drag > 115f) { screen = "pin"; password = ""; message = "" }
                                 drag = 0f
                             },
@@ -162,7 +163,8 @@ private fun NightHideApp(activity: ComponentActivity) {
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("باز کردن") }
                     Text(message, color = Purple)
-                    Spacer(Modifier.height(10.dp))
+                    if (SecurityStore.isLocked(context)) {
+                        Spacer(Modifier.height(10.dp))
                         Button(onClick = {
                             val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(context), object : BiometricPrompt.AuthenticationCallback() {
                                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -174,6 +176,7 @@ private fun NightHideApp(activity: ComponentActivity) {
                                 .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
                             prompt.authenticate(info)
                         }) { Text("بازکردن با بیومتریک / قفل دستگاه") }
+                    }
                 }
                 "vault" -> Column(Modifier.fillMaxSize().padding(18.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
