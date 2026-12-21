@@ -2,6 +2,10 @@ package com.nighthide.app
 
 import android.Manifest
 import android.graphics.Paint
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.toArgb
 import android.content.Context
 import android.content.pm.PackageManager
@@ -23,6 +27,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -35,11 +40,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -84,6 +92,7 @@ private fun NightHideApp(activity: FragmentActivity) {
     var message by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf(VaultStore.list(context)) }
     var pendingExport by remember { mutableStateOf<VaultEntry?>(null) }
+    var previewEntry by remember { mutableStateOf<VaultEntry?>(null) }
     var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context) && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingCapture by remember { mutableStateOf(false) }
@@ -302,26 +311,146 @@ private fun NightHideApp(activity: FragmentActivity) {
                     Button(onClick = { importLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  افزودن فایل") }
                     Text(message, color = Purple, fontSize = 12.sp)
                     Spacer(Modifier.height(10.dp))
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(entries, key = { it.storedName }) { entry ->
-                            Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(entry.name, color = Color.White)
-                                    Text(DateFormat.getDateTimeInstance().format(Date(entry.addedAt)), color = Muted, fontSize = 10.sp)
-                                }
-                                TextButton(onClick = { pendingExport = entry; exportLauncher.launch(entry.name) }) { Text("بازیابی", color = Purple) }
-                                TextButton(onClick = { VaultStore.delete(context, entry); entries = VaultStore.list(context) }) { Text("حذف", color = Color(0xFFFF7777)) }
+                    val securityPhotos = entries.filter { it.name.startsWith("Security-") }
+                    val regularFiles = entries.filterNot { it.name.startsWith("Security-") }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                        if (regularFiles.isNotEmpty()) {
+                            item { Text("فایل‌های خصوصی", color = Muted, fontSize = 12.sp) }
+                            items(regularFiles, key = { it.storedName }) { entry ->
+                                VaultEntryRow(entry, onView = { previewEntry = entry }, onExport = {
+                                    pendingExport = entry
+                                    exportLauncher.launch(entry.name)
+                                }, onDelete = {
+                                    VaultStore.delete(context, entry)
+                                    entries = VaultStore.list(context)
+                                })
+                            }
+                        }
+                        item {
+                            Spacer(Modifier.height(8.dp))
+                            Text("عکس‌های تلاش‌های ناموفق (${securityPhotos.size})", color = Purple, fontSize = 14.sp)
+                        }
+                        if (securityPhotos.isEmpty()) {
+                            item { Text("هنوز عکسی ثبت نشده است.", color = Muted, fontSize = 11.sp) }
+                        } else {
+                            items(securityPhotos, key = { it.storedName }) { entry ->
+                                VaultEntryRow(entry, onView = { previewEntry = entry }, onExport = {
+                                    pendingExport = entry
+                                    exportLauncher.launch(entry.name)
+                                }, onDelete = {
+                                    VaultStore.delete(context, entry)
+                                    entries = VaultStore.list(context)
+                                })
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text("تلاش‌های ناموفق ثبت‌شده: ${SecurityStore.log(context).size}", color = Muted, fontSize = 11.sp)
                 }
+            }
+            previewEntry?.let { entry ->
+                VaultPreviewDialog(entry = entry, onDismiss = { previewEntry = null })
             }
         }
     }
 }
 
+@Composable
+private fun VaultEntryRow(
+    entry: VaultEntry,
+    onView: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(entry.name, color = Color.White, fontSize = 13.sp)
+            Text(DateFormat.getDateTimeInstance().format(Date(entry.addedAt)), color = Muted, fontSize = 10.sp)
+        }
+        TextButton(onClick = onView) { Text("نمایش", color = Purple) }
+        TextButton(onClick = onExport) { Text("بازیابی", color = Purple) }
+        TextButton(onClick = onDelete) { Text("حذف", color = Color(0xFFFF7777)) }
+    }
+}
+
+@Composable
+private fun VaultPreviewDialog(entry: VaultEntry, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var bitmap by remember(entry.storedName) { mutableStateOf<Bitmap?>(null) }
+    var textContent by remember(entry.storedName) { mutableStateOf<String?>(null) }
+    var error by remember(entry.storedName) { mutableStateOf<String?>(null) }
+    var loading by remember(entry.storedName) { mutableStateOf(true) }
+
+    LaunchedEffect(entry.storedName) {
+        runCatching {
+            val bytes = VaultStore.read(context, entry)
+            when {
+                entry.mime.startsWith("image/") -> {
+                    bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: error("نمایش این تصویر ممکن نیست.")
+                }
+                entry.mime == "application/pdf" || entry.name.endsWith(".pdf", ignoreCase = true) -> {
+                    val file = File(context.cacheDir, "preview-${entry.storedName}.pdf")
+                    try {
+                        file.writeBytes(bytes)
+                        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                            PdfRenderer(descriptor).use { renderer ->
+                                if (renderer.pageCount == 0) error("فایل PDF صفحه‌ای ندارد.")
+                                renderer.openPage(0).use { page ->
+                                    val scale = minOf(2f, 1400f / page.width.toFloat())
+                                    val image = Bitmap.createBitmap(
+                                        (page.width * scale).toInt().coerceAtLeast(1),
+                                        (page.height * scale).toInt().coerceAtLeast(1),
+                                        Bitmap.Config.ARGB_8888
+                                    )
+                                    page.render(image, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                    bitmap = image
+                                }
+                            }
+                        }
+                    } finally {
+                        file.delete()
+                    }
+                }
+                entry.mime.startsWith("text/") || entry.name.endsWith(".txt", true) ||
+                    entry.name.endsWith(".json", true) || entry.name.endsWith(".xml", true) -> {
+                    textContent = bytes.toString(Charsets.UTF_8).take(200_000)
+                }
+                else -> error("پیش‌نمایش این نوع فایل درون برنامه پشتیبانی نمی‌شود؛ می‌توانید آن را بازیابی کنید.")
+            }
+        }.onFailure { error = it.message ?: "خواندن فایل ناموفق بود." }
+        loading = false
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 680.dp)
+                .background(Panel, RoundedCornerShape(18.dp)).padding(16.dp)
+        ) {
+            Text(entry.name, color = Purple, fontSize = 16.sp)
+            Spacer(Modifier.height(12.dp))
+            when {
+                loading -> CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.CenterHorizontally))
+                bitmap != null -> Image(
+                    bitmap = bitmap!!.asImageBitmap(),
+                    contentDescription = entry.name,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    contentScale = ContentScale.Fit
+                )
+                textContent != null -> Text(
+                    textContent!!,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                )
+                else -> Text(error ?: "فایل قابل نمایش نیست.", color = Muted)
+            }
+            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text("بستن", color = Purple)
+            }
+        }
+    }
+}
 
 @Composable
 private fun AttemptCameraCapture(
