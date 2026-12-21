@@ -1,38 +1,21 @@
-# NIGHT BROWSER
+# NIGHT HIDE
 
-A private-first Android browser built with Kotlin, Jetpack Compose and the Android System WebView. No account or sign-in is required.
+Android-first private file vault disguised as a functional compass.
 
-## Current version: 0.6.1
+## MVP
+- Real compass using Android rotation-vector sensor.
+- Secret entry gesture: swipe left-to-right while pointing near north.
+- First-run password setup with PBKDF2-HMAC-SHA256 verifier.
+- AES-GCM encrypted private file storage using Android Keystore.
+- Import and restore arbitrary files through Android's system document picker.
+- Failed-attempt timestamps and counters persisted across app restarts/reboots.
+- Lock after three failed password attempts; unlock with device biometric or device credential.
 
-- Android 7.0+ (API 24); rendering and engine security updates are supplied by Android System WebView on the device.
-- Address bar supports direct HTTP/HTTPS URLs and web searches.
-- Search engine selection: DuckDuckGo (default), Google or Bing.
-- Multiple tabs, independent WebView instances, tab switching and closing.
-- Back, forward, reload, loading progress and main-page error/retry feedback.
-- Local bookmarks with remove support.
-- Desktop-site mode, link sharing and system download manager integration.
-- Website file-upload picker; WebView camera, microphone and other protected permissions are denied by default.
-- JavaScript, automatic image loading, search engine and desktop mode preferences are saved locally.
-- SSL certificate errors are cancelled; non-HTTP schemes are not opened inside WebView, with safe handoff for mail and phone links.
-- Pop-up windows are blocked; mixed content, local file access, geolocation and third-party cookies are disabled.
-- Small local tracker-host denylist; dark interface.
+## Privacy and platform limits
+Android does not permit silent background camera capture without user-visible camera access/permission. This MVP records failed attempts and timestamps instead; it does not request camera permission or capture images.
+BiometricPrompt uses the device's supported strong biometric or device credential. Face authentication is available only when Android reports it as eligible.
+Devices without a suitable orientation sensor cannot use directional entry.
+Files are copied into encrypted app-private storage. Verify the imported copy before deleting any original file.
 
-## Privacy and limitations
-
-The app does not intentionally save a browsing history. Cookies, DOM/database storage, form saving and WebView disk cache are disabled by default. Bookmarks and browser preferences are stored locally on the device.
-
-Private mode reduces data retained by this app; it does not make browsing anonymous. Websites, search providers, internet providers and network administrators may still see connection metadata and the device IP address. NIGHT BROWSER does not include a VPN, proxy or independent search index. The tracker denylist is limited and is not a complete ad/tracker blocker.
-
-Android System WebView is the rendering engine. Its version and security updates depend on the Android device. Some websites may not work correctly when cookies or site storage are disabled. Desktop mode changes the user agent and viewport but cannot guarantee that every site offers a desktop layout.
-
-## Development and checks
-
-Normal pushes and pull requests run the source-only check:
-
-`gradle compileDebugKotlin`
-
-This checks Kotlin compilation and does not create an APK. The separate APK workflow is manual-only (`workflow_dispatch`) and must not be run unless an APK build is explicitly requested.
-
-## Device testing still required
-
-The GitHub Actions source check is not a substitute for installing and testing on physical devices. Before release, test on current Android System WebView versions and representative devices, including Huawei devices, for navigation, tabs, uploads, downloads, file permissions, keyboard behavior, rotation, memory pressure and site compatibility.
+## Build
+Requires JDK 17 and Gradle 8.9: `gradle assembleDebug`

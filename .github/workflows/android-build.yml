@@ -1,8 +1,8 @@
-name: Android build
+name: NIGHT HIDE Android build
 on:
   workflow_dispatch:
   push:
-    branches: [fullscreen-search]
+    branches: [night-hide-rebuild]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,7 +21,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: NIGHT-BROWSER-debug
+          name: NIGHT-HIDE-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
