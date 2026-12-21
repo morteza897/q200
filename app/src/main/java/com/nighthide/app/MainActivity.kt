@@ -230,7 +230,8 @@ private fun NightHideApp(activity: FragmentActivity) {
                                 if (captureEnabled && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                                     val capture = cameraCapture
                                     if (capture != null) {
-                                        // Camera capture is intentionally silent.
+                                        runCatching { capture() }
+                                        // Capture errors stay silent on the login screen.
                                     } else {
                                         pendingCapture = true
                                         // Capture will start silently when the camera is ready.
