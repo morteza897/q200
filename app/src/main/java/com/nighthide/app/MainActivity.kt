@@ -26,6 +26,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -81,6 +82,7 @@ private fun NightHideApp(activity: FragmentActivity) {
     var pendingExport by remember { mutableStateOf<VaultEntry?>(null) }
     var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context) && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingCapture by remember { mutableStateOf(false) }
     val currentScreen by rememberUpdatedState(screen)
 
     DisposableEffect(lifecycleOwner) {
@@ -89,6 +91,10 @@ private fun NightHideApp(activity: FragmentActivity) {
                 screen = "compass"
                 password = ""
                 message = ""
+            }
+            if (event == Lifecycle.Event.ON_RESUME) {
+                captureEnabled = SecurityStore.captureEnabled(context) &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -186,7 +192,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                     Text("MAGNETIC COMPASS", color = Muted, fontSize = 10.sp, letterSpacing = 3.sp)
                     Spacer(Modifier.height(20.dp))
                 }
-                "pin" -> Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                "pin" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     IconTextLock()
                     Text("ورود خصوصی", color = Purple, fontSize = 22.sp)
                     Spacer(Modifier.height(18.dp))
@@ -200,7 +206,11 @@ private fun NightHideApp(activity: FragmentActivity) {
                             val count = SecurityStore.recordFailure(context)
                             message = if (count >= 3) "سه تلاش ناموفق؛ گاوصندوق قفل شد." else "رمز اشتباه؛ تلاش $count از ۳"
                             if (captureEnabled && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                                cameraCapture?.invoke()
+                                val capture = cameraCapture
+                                if (capture != null) capture() else {
+                                    pendingCapture = true
+                                    message = "دوربین در حال آماده‌سازی است؛ تلاش ناموفق ثبت شد."
+                                }
                             }
                             password = ""
                         }
@@ -215,7 +225,13 @@ private fun NightHideApp(activity: FragmentActivity) {
                     } else {
                         Text("ثبت عکس امنیتی فعال است؛ پیش‌نمایش دوربین روشن است.", color = Purple, fontSize = 10.sp)
                         AttemptCameraPreview(
-                            onCaptureReady = { cameraCapture = it },
+                            onCaptureReady = {
+                                cameraCapture = it
+                                if (pendingCapture && it != null) {
+                                    pendingCapture = false
+                                    it()
+                                }
+                            },
                             onCaptureSaved = { message = "عکس امنیتی رمزگذاری و ذخیره شد." },
                             onCaptureError = { message = "ثبت عکس انجام نشد: $it" }
                         )
