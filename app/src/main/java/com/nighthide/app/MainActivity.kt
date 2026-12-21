@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -187,10 +188,19 @@ private fun NightHideApp(activity: FragmentActivity) {
                                     SecurityStore.clearLock(context); screen = "vault"; message = ""
                                 }
                             })
-                            val info = BiometricPrompt.PromptInfo.Builder().setTitle("باز کردن NIGHT HIDE")
+                            val promptBuilder = BiometricPrompt.PromptInfo.Builder()
+                                .setTitle("باز کردن NIGHT HIDE")
                                 .setSubtitle("احراز هویت مالک دستگاه")
-                                .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
-                            prompt.authenticate(info)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                promptBuilder.setAllowedAuthenticators(
+                                    androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                        androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                promptBuilder.setDeviceCredentialAllowed(true)
+                            }
+                            prompt.authenticate(promptBuilder.build())
                         }) { Text("بازکردن با بیومتریک / قفل دستگاه") }
                     }
                 }
