@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.cos
@@ -57,6 +60,7 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun NightHideApp(activity: FragmentActivity) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var bearing by remember { mutableFloatStateOf(0f) }
     val currentBearing by rememberUpdatedState(bearing)
     var screen by remember { mutableStateOf(if (SecurityStore.hasPassword(context)) "compass" else "setup") }
@@ -65,6 +69,19 @@ private fun NightHideApp(activity: FragmentActivity) {
     var message by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf(VaultStore.list(context)) }
     var pendingExport by remember { mutableStateOf<VaultEntry?>(null) }
+    val currentScreen by rememberUpdatedState(screen)
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && currentScreen == "vault") {
+                screen = "compass"
+                password = ""
+                message = ""
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     DisposableEffect(context) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
