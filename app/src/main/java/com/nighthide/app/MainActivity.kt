@@ -85,6 +85,7 @@ private fun NightHideApp(activity: FragmentActivity) {
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingCapture by remember { mutableStateOf(false) }
     val currentScreen by rememberUpdatedState(screen)
+    val pendingCaptureNow by rememberUpdatedState(pendingCapture)
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -228,7 +229,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                         AttemptCameraPreview(
                             onCaptureReady = {
                                 cameraCapture = it
-                                if (pendingCapture && it != null) {
+                                if (pendingCaptureNow && it != null) {
                                     pendingCapture = false
                                     it()
                                 }
