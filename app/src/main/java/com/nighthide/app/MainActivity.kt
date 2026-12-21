@@ -79,7 +79,7 @@ private fun NightHideApp(activity: FragmentActivity) {
     var message by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf(VaultStore.list(context)) }
     var pendingExport by remember { mutableStateOf<VaultEntry?>(null) }
-    var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context)) }
+    var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context) && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     val currentScreen by rememberUpdatedState(screen)
 
