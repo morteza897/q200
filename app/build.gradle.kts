@@ -4,14 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "com.nightbrowser.app"
+    namespace = "com.nighthide.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.nightbrowser.app"
+        applicationId = "com.nighthide.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 1
+        versionName = "1.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -28,6 +28,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.biometric:biometric:1.2.0-alpha05")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

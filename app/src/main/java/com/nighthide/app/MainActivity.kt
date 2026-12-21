@@ -1,0 +1,256 @@
+package com.nighthide.app
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import java.text.DateFormat
+import java.util.Date
+import kotlin.math.cos
+import kotlin.math.sin
+
+private val Night = Color(0xFF080910)
+private val Panel = Color(0xFF151321)
+private val Purple = Color(0xFFB77AFF)
+private val Muted = Color(0xFF9993A8)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { NightHideApp(this) }
+    }
+}
+
+@Composable
+private fun NightHideApp(activity: ComponentActivity) {
+    val context = LocalContext.current
+    var bearing by remember { mutableFloatStateOf(0f) }
+    var screen by remember { mutableStateOf(if (SecurityStore.hasPassword(context)) "compass" else "setup") }
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var entries by remember { mutableStateOf(VaultStore.list(context)) }
+    var pendingExport by remember { mutableStateOf<VaultEntry?>(null) }
+
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val listener = object : SensorEventListener {
+            private val matrix = FloatArray(9)
+            private val orientation = FloatArray(3)
+            override fun onSensorChanged(event: SensorEvent) {
+                SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                SensorManager.getOrientation(matrix, orientation)
+                bearing = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { manager.unregisterListener(listener) }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':') ?: "private-file"
+            val mime = context.contentResolver.getType(uri) ?: "*/*"
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Cannot read selected file")
+            VaultStore.add(context, name, mime, bytes)
+            entries = VaultStore.list(context)
+            message = "فایل رمزگذاری و وارد گاوصندوق شد."
+        }.onFailure { message = "ذخیره فایل ناموفق بود: ${it.message}" }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri: Uri? ->
+        val entry = pendingExport
+        if (uri != null && entry != null) runCatching {
+            val bytes = VaultStore.read(context, entry)
+            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Cannot write destination")
+            message = "فایل بازیابی شد."
+        }.onFailure { message = "بازیابی ناموفق بود: ${it.message}" }
+        pendingExport = null
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Purple, secondary = Purple, onBackground = Color.White, onSurface = Color.White)) {
+        Surface(Modifier.fillMaxSize(), color = Night) {
+            when (screen) {
+                "setup" -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Brand()
+                    Spacer(Modifier.height(20.dp))
+                    Text("ساخت رمز گاوصندوق", color = Color.White, fontSize = 20.sp)
+                    Spacer(Modifier.height(18.dp))
+                    SecretField(password, { password = it }, "رمز جدید")
+                    Spacer(Modifier.height(10.dp))
+                    SecretField(confirm, { confirm = it }, "تکرار رمز")
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = {
+                        if (password.length < 4) message = "رمز باید حداقل ۴ نویسه باشد."
+                        else if (password != confirm) message = "رمزها یکسان نیستند."
+                        else { SecurityStore.setPassword(context, password); password = ""; confirm = ""; screen = "compass"; message = "" }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("ساخت گاوصندوق") }
+                    Text(message, color = Purple)
+                }
+                "compass" -> Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(30.dp))
+                    Brand()
+                    Spacer(Modifier.height(22.dp))
+                    Text("COMPASS", color = Muted, letterSpacing = 5.sp, fontSize = 12.sp)
+                    Spacer(Modifier.height(18.dp))
+                    CompassFace(bearing, Modifier.size(300.dp).pointerInput(bearing) {
+                        var drag = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, amount -> drag += amount; change.consume() },
+                            onDragEnd = {
+                                val north = bearing <= 12f || bearing >= 348f
+                                if (north && drag > 115f) { screen = "pin"; password = ""; message = "" }
+                                drag = 0f
+                            },
+                            onDragCancel = { drag = 0f }
+                        )
+                    })
+                    Spacer(Modifier.height(20.dp))
+                    Text("${bearing.toInt()}°", color = Color.White, fontSize = 25.sp)
+                    Text("N   E   S   W", color = Muted, letterSpacing = 7.sp, fontSize = 12.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("MAGNETIC COMPASS", color = Muted, fontSize = 10.sp, letterSpacing = 3.sp)
+                    Spacer(Modifier.height(20.dp))
+                }
+                "pin" -> Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    IconTextLock()
+                    Text("ورود خصوصی", color = Purple, fontSize = 22.sp)
+                    Spacer(Modifier.height(18.dp))
+                    SecretField(password, { password = it }, "رمز عبور")
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = {
+                        if (SecurityStore.isLocked(context)) message = "گاوصندوق قفل است؛ با بیومتریک یا قفل دستگاه باز کنید."
+                        else if (SecurityStore.verify(context, password)) {
+                            SecurityStore.clearLock(context); password = ""; screen = "vault"; entries = VaultStore.list(context); message = ""
+                        } else {
+                            val count = SecurityStore.recordFailure(context)
+                            message = if (count >= 3) "سه تلاش ناموفق؛ گاوصندوق قفل شد." else "رمز اشتباه؛ تلاش $count از ۳"
+                            password = ""
+                        }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("باز کردن") }
+                    Text(message, color = Purple)
+                    if (SecurityStore.isLocked(context)) {
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = {
+                            val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(context), object : BiometricPrompt.AuthenticationCallback() {
+                                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                    SecurityStore.clearLock(context); screen = "vault"; message = ""
+                                }
+                            })
+                            val info = BiometricPrompt.PromptInfo.Builder().setTitle("باز کردن NIGHT HIDE")
+                                .setSubtitle("احراز هویت مالک دستگاه")
+                                .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
+                            prompt.authenticate(info)
+                        }) { Text("بازکردن با بیومتریک / قفل دستگاه") }
+                    }
+                }
+                "vault" -> Column(Modifier.fillMaxSize().padding(18.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Brand()
+                        TextButton(onClick = { screen = "compass" }) { Text("خروج", color = Purple) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("گاوصندوق خصوصی", color = Color.White, fontSize = 22.sp)
+                    Text("فایل‌ها در حافظه خصوصی برنامه با AES-GCM رمزگذاری می‌شوند.", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { importLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  افزودن فایل") }
+                    Text(message, color = Purple, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(entries, key = { it.storedName }) { entry ->
+                            Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.name, color = Color.White)
+                                    Text(DateFormat.getDateTimeInstance().format(Date(entry.addedAt)), color = Muted, fontSize = 10.sp)
+                                }
+                                TextButton(onClick = { pendingExport = entry; exportLauncher.launch(entry.name) }) { Text("بازیابی", color = Purple) }
+                                TextButton(onClick = { VaultStore.delete(context, entry); entries = VaultStore.list(context) }) { Text("حذف", color = Color(0xFFFF7777)) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("تلاش‌های ناموفق ثبت‌شده: ${SecurityStore.log(context).size}", color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Brand() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("NIGHT HIDE", color = Purple, fontSize = 27.sp, letterSpacing = 4.sp)
+        Text("YOUR PRIVATE VAULT", color = Muted, fontSize = 9.sp, letterSpacing = 3.sp)
+    }
+}
+
+@Composable
+private fun IconTextLock() { Text("◈", color = Purple, fontSize = 54.sp) }
+
+@Composable
+private fun SecretField(value: String, onValueChange: (String) -> Unit, label: String) {
+    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(14.dp)) {
+        Text(label, color = Muted, fontSize = 11.sp)
+        BasicTextField(value = value, onValueChange = onValueChange, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = PasswordVisualTransformation(),
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 18.sp))
+    }
+}
+
+@Composable
+private fun CompassFace(bearing: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.background(Color(0xFF10101A), CircleShape)) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * 0.44f
+        drawCircle(Color(0xFF332344), radius, c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+        drawCircle(Color(0xFF211A2D), radius * 0.78f, c)
+        for (i in 0 until 60) {
+            val a = Math.toRadians(i * 6.0 - 90.0)
+            val outer = radius * 0.94f
+            val inner = if (i % 5 == 0) radius * 0.82f else radius * 0.88f
+            val start = Offset(c.x + cos(a).toFloat() * inner, c.y + sin(a).toFloat() * inner)
+            val end = Offset(c.x + cos(a).toFloat() * outer, c.y + sin(a).toFloat() * outer)
+            drawLine(if (i % 5 == 0) Purple else Color(0xFF6D617B), start, end, strokeWidth = if (i % 5 == 0) 2.dp.toPx() else 1.dp.toPx())
+        }
+        val a = Math.toRadians(-bearing.toDouble() - 90.0)
+        val tip = Offset(c.x + cos(a).toFloat() * radius * 0.68f, c.y + sin(a).toFloat() * radius * 0.68f)
+        val tail = Offset(c.x - cos(a).toFloat() * radius * 0.42f, c.y - sin(a).toFloat() * radius * 0.42f)
+        drawLine(Purple, c, tip, strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(Color(0xFF777080), c, tail, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(Color.White, 5.dp.toPx(), c)
+    }
+}

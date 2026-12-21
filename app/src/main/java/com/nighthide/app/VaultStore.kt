@@ -1,0 +1,68 @@
+package com.nighthide.app
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+data class VaultEntry(val name: String, val storedName: String, val mime: String, val addedAt: Long)
+
+object VaultStore {
+    private const val PREFS = "night_hide_vault"
+    private const val ITEMS = "items"
+    private const val KEY_ALIAS = "night_hide_aes_key"
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256).setRandomizedEncryptionRequired(true).build())
+        return generator.generateKey()
+    }
+
+    fun list(context: Context): List<VaultEntry> {
+        val array = JSONArray(prefs(context).getString(ITEMS, "[]") ?: "[]")
+        return (0 until array.length()).mapNotNull { i -> runCatching {
+            val o = array.getJSONObject(i)
+            VaultEntry(o.getString("name"), o.getString("stored"), o.optString("mime", "*/*"), o.optLong("added"))
+        }.getOrNull() }
+    }
+
+    private fun saveList(context: Context, entries: List<VaultEntry>) {
+        val array = JSONArray()
+        entries.forEach { e -> array.put(JSONObject().put("name", e.name).put("stored", e.storedName).put("mime", e.mime).put("added", e.addedAt)) }
+        prefs(context).edit().putString(ITEMS, array.toString()).apply()
+    }
+
+    fun add(context: Context, name: String, mime: String, bytes: ByteArray) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.iv + cipher.doFinal(bytes)
+        val stored = "vault_" + java.util.UUID.randomUUID().toString() + ".bin"
+        File(context.filesDir, stored).writeBytes(encrypted)
+        saveList(context, list(context) + VaultEntry(name, stored, mime, System.currentTimeMillis()))
+    }
+
+    fun read(context: Context, entry: VaultEntry): ByteArray {
+        val encrypted = File(context.filesDir, entry.storedName).readBytes()
+        require(encrypted.size > 12) { "Invalid encrypted file" }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, encrypted.copyOfRange(0, 12)))
+        return cipher.doFinal(encrypted.copyOfRange(12, encrypted.size))
+    }
+
+    fun delete(context: Context, entry: VaultEntry) {
+        File(context.filesDir, entry.storedName).delete()
+        saveList(context, list(context).filterNot { it.storedName == entry.storedName })
+    }
+}
