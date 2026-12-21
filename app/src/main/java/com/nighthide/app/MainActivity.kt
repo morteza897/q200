@@ -203,19 +203,35 @@ private fun NightHideApp(activity: FragmentActivity) {
                     SecretField(password, { password = it }, "رمز عبور")
                     Spacer(Modifier.height(12.dp))
                     Button(onClick = {
-                        if (SecurityStore.isLocked(context)) message = "گاوصندوق قفل است؛ با بیومتریک یا قفل دستگاه باز کنید."
-                        else if (SecurityStore.verify(context, password)) {
-                            SecurityStore.clearLock(context); password = ""; screen = "vault"; entries = VaultStore.list(context); message = ""
-                        } else {
-                            val count = SecurityStore.recordFailure(context)
-                            message = if (count >= 3) "سه تلاش ناموفق؛ گاوصندوق قفل شد." else "رمز اشتباه؛ تلاش $count از ۳"
-                            if (captureEnabled && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                                val capture = cameraCapture
-                                if (capture != null) capture() else {
-                                    pendingCapture = true
-                                    message = "دوربین در حال آماده‌سازی است؛ تلاش ناموفق ثبت شد."
+                        // Never let storage, crypto, or camera errors terminate the Activity.
+                        runCatching {
+                            if (SecurityStore.isLocked(context)) {
+                                message = "گاوصندوق قفل است؛ با بیومتریک یا قفل دستگاه باز کنید."
+                            } else if (SecurityStore.verify(context, password)) {
+                                val savedEntries = VaultStore.list(context)
+                                SecurityStore.clearLock(context)
+                                password = ""
+                                entries = savedEntries
+                                message = ""
+                                screen = "vault"
+                            } else {
+                                val count = SecurityStore.recordFailure(context)
+                                message = if (count >= 3) "سه تلاش ناموفق؛ گاوصندوق قفل شد." else "رمز اشتباه؛ تلاش $count از ۳"
+                                if (captureEnabled && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                    val capture = cameraCapture
+                                    if (capture != null) {
+                                        runCatching { capture() }.onFailure {
+                                            message = "رمز اشتباه بود؛ اما ثبت عکس انجام نشد."
+                                        }
+                                    } else {
+                                        pendingCapture = true
+                                        message = "دوربین در حال آماده‌سازی است؛ تلاش ناموفق ثبت شد."
+                                    }
                                 }
+                                password = ""
                             }
+                        }.onFailure { error ->
+                            message = "خطا هنگام بررسی رمز یا بازکردن گاوصندوق: ${error.message ?: "خطای ناشناخته"}"
                             password = ""
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("باز کردن") }
