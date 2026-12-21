@@ -1,21 +1,31 @@
 # NIGHT HIDE
 
-Android-first private file vault disguised as a functional compass.
+NIGHT HIDE is an Android private-file vault presented as a working compass.
 
-## MVP
-- Real compass using Android rotation-vector sensor.
-- Secret entry gesture: swipe left-to-right while pointing near north.
-- First-run password setup with PBKDF2-HMAC-SHA256 verifier.
-- AES-GCM encrypted private file storage using Android Keystore.
-- Import and restore arbitrary files through Android's system document picker.
-- Failed-attempt timestamps and counters persisted across app restarts/reboots.
-- Lock after three failed password attempts; unlock with device biometric or device credential.
+## Included
 
-## Privacy and platform limits
-Android does not permit silent background camera capture without user-visible camera access/permission. This MVP records failed attempts and timestamps instead; it does not request camera permission or capture images.
-BiometricPrompt uses the device's supported strong biometric or device credential. Face authentication is available only when Android reports it as eligible.
-Devices without a suitable orientation sensor cannot use directional entry.
-Files are copied into encrypted app-private storage. Verify the imported copy before deleting any original file.
+- Dark black/purple compass interface using the rotation-vector sensor, with an orientation-sensor fallback.
+- Hidden entry gesture: point the compass near north, then swipe from left to right.
+- First-run password creation (minimum four characters) with a salted PBKDF2-HMAC-SHA256 password verifier.
+- AES-256-GCM file encryption using a key held by Android Keystore.
+- Import files through Android's system document picker; encrypted copies are stored in the app-private directory.
+- Restore or permanently delete encrypted vault copies.
+- Persistent failed-password counter and timestamped attempt history (last 100 attempts).
+- Lock after three consecutive failed attempts; reset the counter after successful password or system biometric/device-credential authentication.
+- BiometricPrompt delegates fingerprint/face eligibility to Android. Face unlock is available only if the device and Android report an eligible strong biometric.
+
+## Important privacy and platform notes
+
+- The app does not take covert photos. Android restricts silent camera capture, and this app does not request camera permission.
+- Importing a file creates an encrypted copy. The original remains where it was; verify the vault copy before manually deleting the original.
+- File names, MIME types and timestamps are stored as app-private metadata. File contents are encrypted.
+- The system picker and biometric prompt are provided by Android; supported authentication methods vary by device.
+- A device without a supported orientation sensor cannot reliably perform the compass gesture.
 
 ## Build
-Requires JDK 17 and Gradle 8.9: `gradle assembleDebug`
+
+Requires JDK 17 and Gradle 8.9 or newer compatible with Android Gradle Plugin 8.7.3.
+
+```bash
+gradle assembleDebug
+```
