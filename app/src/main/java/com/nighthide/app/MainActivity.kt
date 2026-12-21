@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -506,6 +507,12 @@ private fun AttemptCameraCapture(
 @Composable
 private fun Brand() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_night_hide_compass),
+            contentDescription = "NIGHT HIDE compass",
+            modifier = Modifier.size(48.dp)
+        )
+        Spacer(Modifier.height(5.dp))
         Text("NIGHT HIDE", color = Purple, fontSize = 27.sp, letterSpacing = 4.sp)
         Text("YOUR PRIVATE VAULT", color = Muted, fontSize = 9.sp, letterSpacing = 3.sp)
     }
