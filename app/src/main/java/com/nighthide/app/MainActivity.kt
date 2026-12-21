@@ -162,8 +162,7 @@ private fun NightHideApp(activity: ComponentActivity) {
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("باز کردن") }
                     Text(message, color = Purple)
-                    if (SecurityStore.isLocked(context)) {
-                        Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp))
                         Button(onClick = {
                             val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(context), object : BiometricPrompt.AuthenticationCallback() {
                                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
