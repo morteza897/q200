@@ -1,6 +1,8 @@
 package com.nighthide.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -12,6 +14,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricPrompt
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -31,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -40,6 +49,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.cos
@@ -69,6 +79,8 @@ private fun NightHideApp(activity: FragmentActivity) {
     var message by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf(VaultStore.list(context)) }
     var pendingExport by remember { mutableStateOf<VaultEntry?>(null) }
+    var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context)) }
+    var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     val currentScreen by rememberUpdatedState(screen)
 
     DisposableEffect(lifecycleOwner) {
@@ -102,6 +114,12 @@ private fun NightHideApp(activity: FragmentActivity) {
         }
         (rotationSensor ?: fallbackSensor)?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
         onDispose { manager.unregisterListener(listener) }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        captureEnabled = granted
+        SecurityStore.setCaptureEnabled(context, granted)
+        message = if (granted) "ثبت عکس پس از رمز اشتباه فعال شد." else "مجوز دوربین داده نشد؛ گاوصندوق بدون عکس کار می‌کند."
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -181,10 +199,32 @@ private fun NightHideApp(activity: FragmentActivity) {
                         } else {
                             val count = SecurityStore.recordFailure(context)
                             message = if (count >= 3) "سه تلاش ناموفق؛ گاوصندوق قفل شد." else "رمز اشتباه؛ تلاش $count از ۳"
+                            if (captureEnabled && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                cameraCapture?.invoke()
+                            }
                             password = ""
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("باز کردن") }
                     Text(message, color = Purple)
+                    Spacer(Modifier.height(12.dp))
+                    if (!captureEnabled) {
+                        OutlinedButton(onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                            Text("فعال‌سازی اختیاری عکس پس از رمز اشتباه")
+                        }
+                        Text("با فعال‌سازی، هنگام خطای رمز و در زمان بازبودن برنامه، دوربین جلو عکس می‌گیرد.", color = Muted, fontSize = 10.sp)
+                    } else {
+                        Text("ثبت عکس امنیتی فعال است؛ پیش‌نمایش دوربین روشن است.", color = Purple, fontSize = 10.sp)
+                        AttemptCameraPreview(
+                            onCaptureReady = { cameraCapture = it },
+                            onCaptureSaved = { message = "عکس امنیتی رمزگذاری و ذخیره شد." },
+                            onCaptureError = { message = "ثبت عکس انجام نشد: $it" }
+                        )
+                        TextButton(onClick = {
+                            captureEnabled = false
+                            SecurityStore.setCaptureEnabled(context, false)
+                            cameraCapture = null
+                        }) { Text("غیرفعال‌کردن دوربین", color = Muted) }
+                    }
                     val recentAttempts = SecurityStore.log(context).take(5)
                     if (recentAttempts.isNotEmpty()) {
                         Spacer(Modifier.height(18.dp))
