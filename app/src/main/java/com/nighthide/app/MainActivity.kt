@@ -1,6 +1,8 @@
 package com.nighthide.app
 
 import android.Manifest
+import android.graphics.Paint
+import androidx.compose.ui.graphics.toArgb
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -225,8 +227,8 @@ private fun NightHideApp(activity: FragmentActivity) {
                         }
                         Text("با فعال‌سازی، هنگام خطای رمز و در زمان بازبودن برنامه، دوربین جلو عکس می‌گیرد.", color = Muted, fontSize = 10.sp)
                     } else {
-                        Text("ثبت عکس امنیتی فعال است؛ پیش‌نمایش دوربین روشن است.", color = Purple, fontSize = 10.sp)
-                        AttemptCameraPreview(
+                        Text("عکس امنیتی پس از رمز اشتباه فعال است. هنگام استفاده از دوربین، نشانگر حریم خصوصی اندروید نمایش داده می‌شود.", color = Purple, fontSize = 11.sp)
+                        AttemptCameraCapture(
                             onCaptureReady = {
                                 cameraCapture = it
                                 if (pendingCaptureNow && it != null) {
@@ -234,7 +236,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                                     it()
                                 }
                             },
-                            onCaptureSaved = { message = "عکس امنیتی رمزگذاری و ذخیره شد." },
+                            onCaptureSaved = { message = "عکس امنیتی رمزگذاری و در گاوصندوق ذخیره شد." },
                             onCaptureError = { message = "ثبت عکس انجام نشد: $it" }
                         )
                         TextButton(onClick = {
@@ -313,15 +315,13 @@ private fun NightHideApp(activity: FragmentActivity) {
 
 
 @Composable
-private fun AttemptCameraPreview(
+private fun AttemptCameraCapture(
     onCaptureReady: ((() -> Unit)?) -> Unit,
     onCaptureSaved: () -> Unit,
     onCaptureError: (String) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
-
     DisposableEffect(lifecycleOwner) {
         val executor = ContextCompat.getMainExecutor(context)
         val providerFuture = ProcessCameraProvider.getInstance(context)
@@ -329,10 +329,9 @@ private fun AttemptCameraPreview(
         providerFuture.addListener({
             runCatching {
                 provider = providerFuture.get()
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
                 val imageCapture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                 provider?.unbindAll()
-                provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, imageCapture)
+                provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, imageCapture)
                 onCaptureReady {
                     val file = File(context.cacheDir, "attempt-" + System.currentTimeMillis() + ".jpg")
                     val options = ImageCapture.OutputFileOptions.Builder(file).build()
@@ -364,10 +363,6 @@ private fun AttemptCameraPreview(
         }
     }
 
-    AndroidView(
-        factory = { previewView },
-        modifier = Modifier.size(width = 132.dp, height = 150.dp).background(Panel, RoundedCornerShape(12.dp))
-    )
 }
 @Composable
 private fun Brand() {
@@ -406,8 +401,21 @@ private fun CompassFace(bearing: Float, modifier: Modifier = Modifier) {
             val end = Offset(c.x + cos(a).toFloat() * outer, c.y + sin(a).toFloat() * outer)
             drawLine(if (i % 5 == 0) Purple else Color(0xFF6D617B), start, end, strokeWidth = if (i % 5 == 0) 2.dp.toPx() else 1.dp.toPx())
         }
-        val a = Math.toRadians(-bearing.toDouble() - 90.0)
-        val tip = Offset(c.x + cos(a).toFloat() * radius * 0.68f, c.y + sin(a).toFloat() * radius * 0.68f)
+        val northAngle = -bearing.toDouble() - 90.0
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Purple.toArgb()
+            textSize = 15.dp.toPx()
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        }
+        listOf("N", "E", "S", "W").forEachIndexed { index, label ->
+            val angle = Math.toRadians(northAngle + index * 90.0)
+            val x = c.x + cos(angle).toFloat() * radius * 0.69f
+            val y = c.y + sin(angle).toFloat() * radius * 0.69f - (labelPaint.ascent() + labelPaint.descent()) / 2f
+            drawContext.canvas.nativeCanvas.drawText(label, x, y, labelPaint)
+        }
+        val a = Math.toRadians(northAngle)
+        val tip = Offset(c.x + cos(a).toFloat() * radius * 0.53f, c.y + sin(a).toFloat() * radius * 0.53f)
         val tail = Offset(c.x - cos(a).toFloat() * radius * 0.42f, c.y - sin(a).toFloat() * radius * 0.42f)
         drawLine(Purple, c, tip, strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
         drawLine(Color(0xFF777080), c, tail, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
