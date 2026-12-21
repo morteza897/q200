@@ -16,7 +16,7 @@ NIGHT HIDE is an Android private-file vault presented as a working compass.
 
 ## Important privacy and platform notes
 
-- The app does not take covert photos. Android restricts silent camera capture, and this app does not request camera permission.
+- Optional failed-attempt photos: the user explicitly enables the feature and grants Android camera permission. A visible front-camera preview is shown on the PIN screen; a photo is captured only after an incorrect PIN while the app is in the foreground. Captures are encrypted into the vault and can be reviewed or deleted there. The feature can be disabled at any time.
 - Importing a file creates an encrypted copy. The original remains where it was; verify the vault copy before manually deleting the original.
 - File names, MIME types and timestamps are stored as app-private metadata. File contents are encrypted.
 - The system picker and biometric prompt are provided by Android; supported authentication methods vary by device.
