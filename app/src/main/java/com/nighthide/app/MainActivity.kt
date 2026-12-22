@@ -158,15 +158,13 @@ private fun NightHideApp(activity: FragmentActivity) {
             val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':') ?: "private-file"
             val mime = context.contentResolver.getType(uri) ?: "*/*"
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Cannot read selected file")
-            VaultStore.add(context, name, mime, bytes)
+            VaultStore.add(context, name, mime, bytes, uri.toString())
             val savedEntry = VaultStore.list(context).firstOrNull { it.name == name }
                 ?: error("فایل در گاوصندوق پیدا نشد")
             val verifiedBytes = VaultStore.read(context, savedEntry)
             check(verifiedBytes.contentEquals(bytes)) { "بررسی فایل ذخیره‌شده ناموفق بود؛ نسخه اصلی دست‌نخورده باقی ماند." }
             entries = VaultStore.list(context)
-            val moved = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
-            message = if (moved) "انتقال کامل شد؛ نسخه امن داخل برنامه قرار دارد."
-                else "نسخه امن داخل برنامه ذخیره شد، اما منبع اصلی اجازه انتقال نداد؛ هر دو نسخه حفظ شدند."
+            message = "فایل امن شد و نسخه اصلی در محل قبلی باقی ماند تا هنگام بازگردانی، بدون انتخاب مسیر در همان‌جا در دسترس باشد."
         }.onFailure { message = "ذخیره فایل ناموفق بود: ${it.message}" }
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri: Uri? ->
@@ -387,7 +385,16 @@ private fun NightHideApp(activity: FragmentActivity) {
                         },
                         onBack = { screen = "vault" },
                         onOpen = { entry -> if (entry.mime.startsWith("video/")) videoEntry = entry else previewEntry = entry },
-                        onExport = { entry -> pendingExport = entry; exportLauncher.launch(entry.name) },
+                        onExport = { entry ->
+                            if (entry.sourceUri != null) {
+                                VaultStore.delete(context, entry)
+                                entries = VaultStore.list(context)
+                                message = "بازگردانی انجام شد؛ فایل در محل اصلی خودش باقی مانده بود و از گاوصندوق خارج شد."
+                            } else {
+                                pendingExport = entry
+                                exportLauncher.launch(entry.name)
+                            }
+                        },
                         onDelete = { entry -> VaultStore.delete(context, entry); entries = VaultStore.list(context) }
                     )
                 }
