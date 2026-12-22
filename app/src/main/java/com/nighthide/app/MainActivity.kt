@@ -367,7 +367,7 @@ private fun NightHideApp(activity: FragmentActivity) {
 
 @Composable
 private fun VaultCategoryButton(title: String, count: Int, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp),
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().height(92.dp), shape = RoundedCornerShape(20.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Panel)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.Center) {
             Text(title, color = Color.White, fontSize = 18.sp)
