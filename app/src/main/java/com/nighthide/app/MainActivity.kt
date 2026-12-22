@@ -435,7 +435,7 @@ private fun VaultVideoDialog(entry: VaultEntry, onDismiss: () -> Unit) {
     var tempFile by remember(entry.storedName) { mutableStateOf<File?>(null) }
     LaunchedEffect(entry.storedName) {
         runCatching {
-            val file = File(context.cacheDir, "play-${entry.storedName}.mp4")
+            val file = File(context.cacheDir, "play-" + entry.storedName + "." + entry.name.substringAfterLast(".", "mp4"))
             file.writeBytes(VaultStore.read(context, entry))
             tempFile = file
             videoView?.setVideoPath(file.absolutePath)
