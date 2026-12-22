@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
+import android.widget.VideoView
 import androidx.compose.ui.graphics.toArgb
 import android.content.Context
 import android.content.pm.PackageManager
@@ -27,12 +29,16 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -94,6 +100,8 @@ private fun NightHideApp(activity: FragmentActivity) {
     var entries by remember { mutableStateOf(VaultStore.list(context)) }
     var pendingExport by remember { mutableStateOf<VaultEntry?>(null) }
     var previewEntry by remember { mutableStateOf<VaultEntry?>(null) }
+    var videoEntry by remember { mutableStateOf<VaultEntry?>(null) }
+    var galleryCategory by remember { mutableStateOf("photos") }
     var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context) && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingCapture by remember { mutableStateOf(false) }
@@ -150,7 +158,8 @@ private fun NightHideApp(activity: FragmentActivity) {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Cannot read selected file")
             VaultStore.add(context, name, mime, bytes)
             entries = VaultStore.list(context)
-            message = "فایل رمزگذاری و وارد گاوصندوق شد."
+            val removedFromSource = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
+            message = if (removedFromSource) "فایل رمزگذاری شد و از محل اصلی حذف شد." else "فایل رمزگذاری شد؛ برای حذف نسخه اصلی، مجوز حذف از ارائه‌دهنده فایل لازم است."
         }.onFailure { message = "ذخیره فایل ناموفق بود: ${it.message}" }
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri: Uri? ->
@@ -306,52 +315,143 @@ private fun NightHideApp(activity: FragmentActivity) {
                         Brand()
                         TextButton(onClick = { screen = "compass" }) { Text("خروج", color = Purple) }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(18.dp))
                     Text("گاوصندوق خصوصی", color = Color.White, fontSize = 22.sp)
-                    Text("فایل‌ها در حافظه خصوصی برنامه با AES-GCM رمزگذاری می‌شوند.", color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = { importLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  افزودن فایل") }
-                    Text(message, color = Purple, fontSize = 12.sp)
-                    Spacer(Modifier.height(10.dp))
-                    val securityPhotos = entries.filter { it.name.startsWith("Security-") }
-                    val regularFiles = entries.filterNot { it.name.startsWith("Security-") }
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                        if (regularFiles.isNotEmpty()) {
-                            item { Text("فایل‌های خصوصی", color = Muted, fontSize = 12.sp) }
-                            items(regularFiles, key = { it.storedName }) { entry ->
-                                VaultEntryRow(entry, onView = { previewEntry = entry }, onExport = {
-                                    pendingExport = entry
-                                    exportLauncher.launch(entry.name)
-                                }, onDelete = {
-                                    VaultStore.delete(context, entry)
-                                    entries = VaultStore.list(context)
-                                })
-                            }
-                        }
-                        item {
-                            Spacer(Modifier.height(8.dp))
-                            Text("عکس‌های تلاش‌های ناموفق (${securityPhotos.size})", color = Purple, fontSize = 14.sp)
-                        }
-                        if (securityPhotos.isEmpty()) {
-                            item { Text("هنوز عکسی ثبت نشده است.", color = Muted, fontSize = 11.sp) }
-                        } else {
-                            items(securityPhotos, key = { it.storedName }) { entry ->
-                                VaultEntryRow(entry, onView = { previewEntry = entry }, onExport = {
-                                    pendingExport = entry
-                                    exportLauncher.launch(entry.name)
-                                }, onDelete = {
-                                    VaultStore.delete(context, entry)
-                                    entries = VaultStore.list(context)
-                                })
-                            }
-                        }
+                    Text("فایل‌ها به‌صورت رمزگذاری‌شده نگهداری می‌شوند.", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = { importLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  مخفی‌کردن فایل جدید") }
+                    Text(message, color = Purple, fontSize = 11.sp)
+                    Spacer(Modifier.height(14.dp))
+                    val securityCount = entries.count { it.name.startsWith("Security-") }
+                    val photoCount = entries.count { !it.name.startsWith("Security-") && it.mime.startsWith("image/") }
+                    val videoCount = entries.count { !it.name.startsWith("Security-") && it.mime.startsWith("video/") }
+                    val otherCount = entries.count { !it.name.startsWith("Security-") && !it.mime.startsWith("image/") && !it.mime.startsWith("video/") }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        VaultCategoryButton("عکس‌های تلاش ناموفق", securityCount) { galleryCategory = "security"; screen = "gallery" }
+                        VaultCategoryButton("عکس‌های مخفی‌شده", photoCount) { galleryCategory = "photos"; screen = "gallery" }
+                        VaultCategoryButton("فیلم‌های مخفی‌شده", videoCount) { galleryCategory = "videos"; screen = "gallery" }
+                        VaultCategoryButton("فایل‌های دیگر", otherCount) { galleryCategory = "other"; screen = "gallery" }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text("تلاش‌های ناموفق ثبت‌شده: ${SecurityStore.log(context).size}", color = Muted, fontSize = 11.sp)
+                }
+                "gallery" -> {
+                    val filtered = when (galleryCategory) {
+                        "security" -> entries.filter { it.name.startsWith("Security-") }
+                        "photos" -> entries.filter { !it.name.startsWith("Security-") && it.mime.startsWith("image/") }
+                        "videos" -> entries.filter { !it.name.startsWith("Security-") && it.mime.startsWith("video/") }
+                        else -> entries.filter { !it.name.startsWith("Security-") && !it.mime.startsWith("image/") && !it.mime.startsWith("video/") }
+                    }
+                    VaultGalleryScreen(
+                        entries = filtered,
+                        title = when (galleryCategory) {
+                            "security" -> "عکس‌های تلاش ناموفق"
+                            "photos" -> "عکس‌های مخفی‌شده"
+                            "videos" -> "فیلم‌های مخفی‌شده"
+                            else -> "فایل‌های دیگر"
+                        },
+                        onBack = { screen = "vault" },
+                        onOpen = { entry -> if (entry.mime.startsWith("video/")) videoEntry = entry else previewEntry = entry },
+                        onExport = { entry -> pendingExport = entry; exportLauncher.launch(entry.name) },
+                        onDelete = { entry -> VaultStore.delete(context, entry); entries = VaultStore.list(context) }
+                    )
                 }
             }
             previewEntry?.let { entry ->
                 VaultPreviewDialog(entry = entry, onDismiss = { previewEntry = null })
+            }
+            videoEntry?.let { entry ->
+                VaultVideoDialog(entry = entry, onDismiss = { videoEntry = null })
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultCategoryButton(title: String, count: Int, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Panel)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.Center) {
+            Text(title, color = Color.White, fontSize = 18.sp)
+            Text("$count مورد", color = Purple, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun VaultGalleryScreen(entries: List<VaultEntry>, title: String, onBack: () -> Unit,
+    onOpen: (VaultEntry) -> Unit, onExport: (VaultEntry) -> Unit, onDelete: (VaultEntry) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onBack) { Text("بازگشت", color = Purple) }
+            Text(title, color = Color.White, fontSize = 18.sp)
+        }
+        if (entries.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("هنوز فایلی در این بخش نیست.", color = Muted) }
+        } else {
+            LazyVerticalGrid(columns = GridCells.Adaptive(112.dp), modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                gridItems(entries, key = { it.storedName }) { entry ->
+                    VaultGalleryTile(entry, onOpen = { onOpen(entry) }, onExport = { onExport(entry) }, onDelete = { onDelete(entry) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultGalleryTile(entry: VaultEntry, onOpen: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
+    val context = LocalContext.current
+    var bitmap by remember(entry.storedName) { mutableStateOf<Bitmap?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    LaunchedEffect(entry.storedName) {
+        if (entry.mime.startsWith("image/")) bitmap = runCatching {
+            val bytes = VaultStore.read(context, entry)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull()
+    }
+    Box {
+        Column(Modifier.fillMaxWidth().height(142.dp).background(Panel, RoundedCornerShape(12.dp))
+            .combinedClickable(onClick = onOpen, onLongClick = { menu = true }), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (bitmap != null) {
+                Image(bitmap!!.asImageBitmap(), contentDescription = entry.name, modifier = Modifier.fillMaxWidth().weight(1f), contentScale = ContentScale.Crop)
+            } else {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text(if (entry.mime.startsWith("video/")) "▶" else "▤", color = Purple, fontSize = 38.sp)
+                }
+            }
+            Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(6.dp))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("بازگردانی") }, onClick = { menu = false; onExport() })
+            DropdownMenuItem(text = { Text("حذف") }, onClick = { menu = false; onDelete() })
+        }
+    }
+}
+
+@Composable
+private fun VaultVideoDialog(entry: VaultEntry, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var error by remember(entry.storedName) { mutableStateOf<String?>(null) }
+    var videoView by remember(entry.storedName) { mutableStateOf<VideoView?>(null) }
+    var tempFile by remember(entry.storedName) { mutableStateOf<File?>(null) }
+    LaunchedEffect(entry.storedName) {
+        runCatching {
+            val file = File(context.cacheDir, "play-${entry.storedName}.mp4")
+            file.writeBytes(VaultStore.read(context, entry))
+            tempFile = file
+            videoView?.setVideoPath(file.absolutePath)
+            videoView?.start()
+        }.onFailure { error = it.message ?: "پخش ویدئو ممکن نیست." }
+    }
+    Dialog(onDismissRequest = { videoView?.stopPlayback(); tempFile?.delete(); onDismiss() }) {
+        Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(12.dp)) {
+            Text(entry.name, color = Purple)
+            AndroidView(factory = { ctx -> VideoView(ctx).also { view ->
+                videoView = view
+                tempFile?.let { view.setVideoPath(it.absolutePath); view.start() }
+            } }, modifier = Modifier.fillMaxWidth().height(260.dp))
+            error?.let { Text(it, color = Color(0xFFFF7777)) }
+            TextButton(onClick = { videoView?.stopPlayback(); tempFile?.delete(); onDismiss() }, modifier = Modifier.align(Alignment.End)) {
+                Text("بستن", color = Purple)
             }
         }
     }
