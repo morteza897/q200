@@ -157,9 +157,14 @@ private fun NightHideApp(activity: FragmentActivity) {
             val mime = context.contentResolver.getType(uri) ?: "*/*"
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Cannot read selected file")
             VaultStore.add(context, name, mime, bytes)
+            val savedEntry = VaultStore.list(context).firstOrNull { it.name == name }
+                ?: error("فایل در گاوصندوق پیدا نشد")
+            val verifiedBytes = VaultStore.read(context, savedEntry)
+            check(verifiedBytes.contentEquals(bytes)) { "بررسی فایل ذخیره‌شده ناموفق بود؛ نسخه اصلی دست‌نخورده باقی ماند." }
             entries = VaultStore.list(context)
-            val removedFromSource = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
-            message = if (removedFromSource) "فایل رمزگذاری شد و از محل اصلی حذف شد." else "فایل رمزگذاری شد؛ برای حذف نسخه اصلی، مجوز حذف از ارائه‌دهنده فایل لازم است."
+            val moved = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
+            message = if (moved) "انتقال کامل شد؛ نسخه امن داخل برنامه قرار دارد."
+                else "نسخه امن داخل برنامه ذخیره شد، اما منبع اصلی اجازه انتقال نداد؛ هر دو نسخه حفظ شدند."
         }.onFailure { message = "ذخیره فایل ناموفق بود: ${it.message}" }
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri: Uri? ->
