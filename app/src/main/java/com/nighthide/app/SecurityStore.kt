@@ -16,6 +16,7 @@ object SecurityStore {
     private const val HASH = "hash"
     private const val LOG = "attempt_log"
     private const val CAPTURE_ENABLED = "capture_enabled"
+    private const val TRANSFER_ENABLED = "transfer_enabled"
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun hash(password: CharArray, salt: ByteArray): ByteArray {
@@ -46,6 +47,11 @@ object SecurityStore {
     fun captureEnabled(context: Context) = prefs(context).getBoolean(CAPTURE_ENABLED, false)
     fun setCaptureEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(CAPTURE_ENABLED, enabled).apply()
+    }
+
+    fun transferEnabled(context: Context) = prefs(context).getBoolean(TRANSFER_ENABLED, false)
+    fun setTransferEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(TRANSFER_ENABLED, enabled).apply()
     }
 
     fun recordFailure(context: Context): Int {
