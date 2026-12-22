@@ -433,6 +433,7 @@ private fun VaultGalleryScreen(entries: List<VaultEntry>, title: String, onBack:
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VaultGalleryTile(entry: VaultEntry, onOpen: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
