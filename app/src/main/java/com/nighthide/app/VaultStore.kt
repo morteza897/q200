@@ -1,6 +1,10 @@
 package com.nighthide.app
 
 import android.content.Context
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import org.json.JSONArray
@@ -59,6 +63,44 @@ object VaultStore {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, encrypted.copyOfRange(0, 12)))
         return cipher.doFinal(encrypted.copyOfRange(12, encrypted.size))
+    }
+
+    fun restoreToDevice(context: Context, entry: VaultEntry): android.net.Uri {
+        val bytes = read(context, entry)
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, entry.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, entry.mime)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val relativePath = when {
+                    entry.mime.startsWith("image/") -> Environment.DIRECTORY_PICTURES + "/"
+                    entry.mime.startsWith("video/") -> Environment.DIRECTORY_MOVIES + "/"
+                    else -> Environment.DIRECTORY_DOWNLOADS + "/NIGHT HIDE/"
+                }
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        }
+        val collection = when {
+            entry.mime.startsWith("image/") -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            entry.mime.startsWith("video/") -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            else -> MediaStore.Files.getContentUri("external")
+        }
+        val uri = resolver.insert(collection, values) ?: error("ساخت فایل در حافظه گوشی ممکن نشد.")
+        try {
+            resolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
+                ?: error("نوشتن فایل بازگردانی‌شده ممکن نشد.")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                resolver.update(uri, ready, null, null)
+            }
+            delete(context, entry)
+            return uri
+        } catch (error: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw error
+        }
     }
 
     fun delete(context: Context, entry: VaultEntry) {
