@@ -12,7 +12,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class VaultEntry(val name: String, val storedName: String, val mime: String, val addedAt: Long)
+data class VaultEntry(val name: String, val storedName: String, val mime: String, val addedAt: Long, val sourceUri: String? = null)
 
 object VaultStore {
     private const val PREFS = "night_hide_vault"
@@ -34,23 +34,23 @@ object VaultStore {
         val array = JSONArray(prefs(context).getString(ITEMS, "[]") ?: "[]")
         return (0 until array.length()).mapNotNull { i -> runCatching {
             val o = array.getJSONObject(i)
-            VaultEntry(o.getString("name"), o.getString("stored"), o.optString("mime", "*/*"), o.optLong("added"))
+            VaultEntry(o.getString("name"), o.getString("stored"), o.optString("mime", "*/*"), o.optLong("added"), o.optString("sourceUri").takeIf { it.isNotBlank() })
         }.getOrNull() }
     }
 
     private fun saveList(context: Context, entries: List<VaultEntry>) {
         val array = JSONArray()
-        entries.forEach { e -> array.put(JSONObject().put("name", e.name).put("stored", e.storedName).put("mime", e.mime).put("added", e.addedAt)) }
+        entries.forEach { e -> array.put(JSONObject().put("name", e.name).put("stored", e.storedName).put("mime", e.mime).put("added", e.addedAt).put("sourceUri", e.sourceUri ?: "")) }
         prefs(context).edit().putString(ITEMS, array.toString()).apply()
     }
 
-    fun add(context: Context, name: String, mime: String, bytes: ByteArray) {
+    fun add(context: Context, name: String, mime: String, bytes: ByteArray, sourceUri: String? = null) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val encrypted = cipher.iv + cipher.doFinal(bytes)
         val stored = "vault_" + java.util.UUID.randomUUID().toString() + ".bin"
         File(context.filesDir, stored).writeBytes(encrypted)
-        saveList(context, list(context) + VaultEntry(name, stored, mime, System.currentTimeMillis()))
+        saveList(context, list(context) + VaultEntry(name, stored, mime, System.currentTimeMillis(), sourceUri))
     }
 
     fun read(context: Context, entry: VaultEntry): ByteArray {
