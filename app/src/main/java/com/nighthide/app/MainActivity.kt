@@ -156,17 +156,34 @@ private fun NightHideApp(activity: FragmentActivity) {
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
+            // Keep a persistable grant so the selected original can be removed after vault verification.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
             val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':') ?: "private-file"
             val mime = context.contentResolver.getType(uri) ?: "*/*"
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Cannot read selected file")
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: error("خواندن فایل انتخاب‌شده ممکن نشد.")
             VaultStore.add(context, name, mime, bytes, uri.toString())
-            val savedEntry = VaultStore.list(context).firstOrNull { it.name == name }
-                ?: error("فایل در گاوصندوق پیدا نشد")
-            val verifiedBytes = VaultStore.read(context, savedEntry)
-            check(verifiedBytes.contentEquals(bytes)) { "بررسی فایل ذخیره‌شده ناموفق بود؛ نسخه اصلی دست‌نخورده باقی ماند." }
+            val savedEntry = VaultStore.list(context).firstOrNull { it.sourceUri == uri.toString() }
+                ?: error("فایل در گاوصندوق پیدا نشد.")
+            try {
+                val verifiedBytes = VaultStore.read(context, savedEntry)
+                check(verifiedBytes.contentEquals(bytes)) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
+                val removed = DocumentsContract.deleteDocument(context.contentResolver, uri)
+                check(removed) { "مدیریت فایل گوشی اجازه حذف نسخه اصلی را نداد. نسخه اصلی حذف نشده است." }
+            } catch (error: Throwable) {
+                // Never leave a misleading duplicate in the vault when the source could not be removed.
+                VaultStore.delete(context, savedEntry)
+                throw error
+            }
             entries = VaultStore.list(context)
-            message = "فایل امن شد و نسخه اصلی در محل قبلی باقی ماند تا هنگام بازگردانی، بدون انتخاب مسیر در همان‌جا در دسترس باشد."
-        }.onFailure { message = "ذخیره فایل ناموفق بود: ${it.message}" }
+            message = "انتقال کامل شد؛ نسخه اصلی از محل انتخاب‌شده حذف و فقط نسخه رمزگذاری‌شده داخل NIGHT HIDE نگهداری می‌شود."
+        }.onFailure { message = "انتقال کامل نشد: ${it.message ?: "حذف نسخه اصلی ممکن نبود؛ عکس همچنان در گالری است."}" }
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri: Uri? ->
         val entry = pendingExport
