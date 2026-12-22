@@ -103,6 +103,7 @@ private fun NightHideApp(activity: FragmentActivity) {
     var videoEntry by remember { mutableStateOf<VaultEntry?>(null) }
     var galleryCategory by remember { mutableStateOf("photos") }
     var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context) && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    var transferEnabled by remember { mutableStateOf(SecurityStore.transferEnabled(context)) }
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingCapture by remember { mutableStateOf(false) }
     val currentScreen by rememberUpdatedState(screen)
@@ -324,7 +325,10 @@ private fun NightHideApp(activity: FragmentActivity) {
                     Text("گاوصندوق خصوصی", color = Color.White, fontSize = 22.sp)
                     Text("فایل‌ها به‌صورت رمزگذاری‌شده نگهداری می‌شوند.", color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.height(14.dp))
-                    Button(onClick = { importLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  مخفی‌کردن فایل جدید") }
+                    Button(onClick = {
+                        if (transferEnabled) importLauncher.launch(arrayOf("*/*"))
+                        else message = "ابتدا مجوز انتقال فایل را از بخش مجوزها فعال کنید."
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  انتقال فایل به گاوصندوق") }
                     Text(message, color = Purple, fontSize = 11.sp)
                     Spacer(Modifier.height(14.dp))
                     val securityCount = entries.count { it.name.startsWith("Security-") }
@@ -336,6 +340,33 @@ private fun NightHideApp(activity: FragmentActivity) {
                         VaultCategoryButton("عکس‌های مخفی‌شده", photoCount) { galleryCategory = "photos"; screen = "gallery" }
                         VaultCategoryButton("فیلم‌های مخفی‌شده", videoCount) { galleryCategory = "videos"; screen = "gallery" }
                         VaultCategoryButton("فایل‌های دیگر", otherCount) { galleryCategory = "other"; screen = "gallery" }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("مجوزها", color = Purple, fontSize = 16.sp)
+                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("عکس‌برداری هنگام رمز اشتباه", color = Color.White, fontSize = 13.sp)
+                            Text("با اجازه دوربین؛ قابل خاموش‌کردن در هر زمان", color = Muted, fontSize = 10.sp)
+                        }
+                        Switch(checked = captureEnabled, onCheckedChange = { enabled ->
+                            if (enabled) cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            else {
+                                captureEnabled = false
+                                SecurityStore.setCaptureEnabled(context, false)
+                            }
+                        })
+                    }
+                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("انتقال فایل به گاوصندوق", color = Color.White, fontSize = 13.sp)
+                            Text("دسترسی فقط برای فایل انتخاب‌شده؛ حذف منبع با تأیید ارائه‌دهنده فایل", color = Muted, fontSize = 10.sp)
+                        }
+                        Switch(checked = transferEnabled, onCheckedChange = { enabled ->
+                            transferEnabled = enabled
+                            SecurityStore.setTransferEnabled(context, enabled)
+                        })
                     }
                 }
                 "gallery" -> {
