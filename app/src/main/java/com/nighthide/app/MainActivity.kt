@@ -394,8 +394,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                                 pendingExport = entry
                                 exportLauncher.launch(entry.name)
                             }
-                        },
-                        onDelete = { entry -> VaultStore.delete(context, entry); entries = VaultStore.list(context) }
+                        }
                     )
                 }
             }
@@ -422,7 +421,7 @@ private fun VaultCategoryButton(title: String, count: Int, onClick: () -> Unit) 
 
 @Composable
 private fun VaultGalleryScreen(entries: List<VaultEntry>, title: String, onBack: () -> Unit,
-    onOpen: (VaultEntry) -> Unit, onExport: (VaultEntry) -> Unit, onDelete: (VaultEntry) -> Unit) {
+    onOpen: (VaultEntry) -> Unit, onExport: (VaultEntry) -> Unit) {
     Column(Modifier.fillMaxSize().padding(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("بازگشت", color = Purple) }
@@ -434,7 +433,7 @@ private fun VaultGalleryScreen(entries: List<VaultEntry>, title: String, onBack:
             LazyVerticalGrid(columns = GridCells.Adaptive(112.dp), modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 gridItems(entries, key = { it.storedName }) { entry ->
-                    VaultGalleryTile(entry, onOpen = { onOpen(entry) }, onExport = { onExport(entry) }, onDelete = { onDelete(entry) })
+                    VaultGalleryTile(entry, onOpen = { onOpen(entry) }, onExport = { onExport(entry) })
                 }
             }
         }
@@ -443,7 +442,7 @@ private fun VaultGalleryScreen(entries: List<VaultEntry>, title: String, onBack:
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VaultGalleryTile(entry: VaultEntry, onOpen: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
+private fun VaultGalleryTile(entry: VaultEntry, onOpen: () -> Unit, onExport: () -> Unit) {
     val context = LocalContext.current
     var bitmap by remember(entry.storedName) { mutableStateOf<Bitmap?>(null) }
     var menu by remember { mutableStateOf(false) }
@@ -467,7 +466,6 @@ private fun VaultGalleryTile(entry: VaultEntry, onOpen: () -> Unit, onExport: ()
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("بازگردانی") }, onClick = { menu = false; onExport() })
-            DropdownMenuItem(text = { Text("حذف") }, onClick = { menu = false; onDelete() })
         }
     }
 }
@@ -506,8 +504,7 @@ private fun VaultVideoDialog(entry: VaultEntry, onDismiss: () -> Unit) {
 private fun VaultEntryRow(
     entry: VaultEntry,
     onView: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit
+    onExport: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -516,7 +513,6 @@ private fun VaultEntryRow(
         }
         TextButton(onClick = onView) { Text("نمایش", color = Purple) }
         TextButton(onClick = onExport) { Text("بازیابی", color = Purple) }
-        TextButton(onClick = onDelete) { Text("حذف", color = Color(0xFFFF7777)) }
     }
 }
 
