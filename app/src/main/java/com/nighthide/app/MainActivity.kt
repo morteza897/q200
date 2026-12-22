@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.widget.VideoView
 import androidx.compose.ui.graphics.toArgb
 import android.content.Context
@@ -386,13 +387,16 @@ private fun NightHideApp(activity: FragmentActivity) {
                         onBack = { screen = "vault" },
                         onOpen = { entry -> if (entry.mime.startsWith("video/")) videoEntry = entry else previewEntry = entry },
                         onExport = { entry ->
-                            if (entry.sourceUri != null) {
-                                VaultStore.delete(context, entry)
+                            runCatching {
+                                VaultStore.restoreToDevice(context, entry)
                                 entries = VaultStore.list(context)
-                                message = "بازگردانی انجام شد؛ فایل در محل اصلی خودش باقی مانده بود و از گاوصندوق خارج شد."
-                            } else {
-                                pendingExport = entry
-                                exportLauncher.launch(entry.name)
+                                message = when {
+                                    entry.mime.startsWith("image/") -> "عکس به تصاویر گالری گوشی بازگردانی شد."
+                                    entry.mime.startsWith("video/") -> "ویدئو به بخش فیلم‌های گوشی بازگردانی شد."
+                                    else -> "فایل به پوشه NIGHT HIDE در بخش دانلودها/فایل‌های گوشی بازگردانی شد."
+                                }
+                            }.onFailure { error ->
+                                message = "بازگردانی ناموفق بود؛ نسخه داخل گاوصندوق حفظ شد. " + (error.message ?: "")
                             }
                         }
                     )
