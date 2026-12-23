@@ -387,7 +387,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                         }) { Text("بازکردن با بیومتریک / قفل دستگاه") }
                     }
                 }
-                "vault" -> Column(Modifier.fillMaxSize().padding(18.dp)) {
+                "vault" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Brand()
                         TextButton(onClick = { screen = "compass" }) { Text("خروج", color = Purple) }
@@ -410,7 +410,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                     val photoCount = entries.count { !it.name.startsWith("Security-") && it.mime.startsWith("image/") }
                     val videoCount = entries.count { !it.name.startsWith("Security-") && it.mime.startsWith("video/") }
                     val otherCount = entries.count { !it.name.startsWith("Security-") && !it.mime.startsWith("image/") && !it.mime.startsWith("video/") }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         VaultCategoryButton("عکس‌های تلاش ناموفق", securityCount) { galleryCategory = "security"; screen = "gallery" }
                         VaultCategoryButton("عکس‌های مخفی‌شده", photoCount) { galleryCategory = "photos"; screen = "gallery" }
                         VaultCategoryButton("فیلم‌های مخفی‌شده", videoCount) { galleryCategory = "videos"; screen = "gallery" }
@@ -443,6 +443,37 @@ private fun NightHideApp(activity: FragmentActivity) {
                             SecurityStore.setTransferEnabled(context, enabled)
                         })
                     }
+                    Spacer(Modifier.height(18.dp))
+                    val documentEntries = entries.filter {
+                        !it.name.startsWith("Security-") && !it.mime.startsWith("image/") && !it.mime.startsWith("video/")
+                    }.sortedByDescending { it.addedAt }
+                    Text("اسناد و فایل‌های داخل گاوصندوق", color = Purple, fontSize = 16.sp)
+                    Text("برای بازکردن هر فایل، روی نام آن بزنید. برای بازگردانی، بخش «فایل‌های دیگر» را باز کنید.",
+                        color = Muted, fontSize = 11.sp)
+                    if (documentEntries.isEmpty()) {
+                        Text("هنوز سند یا فایل دیگری منتقل نشده است.", color = Muted, fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
+                    } else {
+                        documentEntries.forEach { entry ->
+                            Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    when {
+                                        entry.name.endsWith(".pdf", true) || entry.mime == "application/pdf" -> "PDF"
+                                        else -> "▤"
+                                    },
+                                    color = Purple, fontSize = 16.sp
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.name, color = Color.White, fontSize = 12.sp, maxLines = 2)
+                                    Text(entry.mime, color = Muted, fontSize = 9.sp, maxLines = 1)
+                                }
+                                TextButton(onClick = { previewEntry = entry }) { Text("بازکردن", color = Purple) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
                 }
                 "gallery" -> {
                     val filtered = when (galleryCategory) {
