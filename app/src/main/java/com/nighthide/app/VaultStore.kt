@@ -75,7 +75,7 @@ object VaultStore {
             FileOutputStream(target).use { fileOut ->
                 fileOut.write(cipher.iv)
                 CipherOutputStream(fileOut, cipher).use { encryptedOut ->
-                    val buffer = ByteArray(64 * 1024)
+                    val buffer = ByteArray(1024 * 1024)
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
@@ -111,7 +111,7 @@ object VaultStore {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
             val digest = MessageDigest.getInstance("SHA-256")
-            val inputBuffer = ByteArray(64 * 1024)
+            val inputBuffer = ByteArray(1024 * 1024)
             var verified = 0L
             while (true) {
                 val count = encryptedFile.read(inputBuffer)
