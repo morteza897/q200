@@ -13,7 +13,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.SequenceInputStream
-import javax.crypto.CipherInputStream
 import javax.crypto.CipherOutputStream
 import java.security.MessageDigest
 import java.security.KeyStore
@@ -98,7 +97,7 @@ object VaultStore {
         }
     }
 
-    /** Streams decryption and checks the GCM tag while hashing plaintext. */
+    /** Streams ciphertext through AES-GCM explicitly so authentication failures are surfaced. */
     fun verifyStream(context: Context, entry: VaultEntry, expectedDigest: ByteArray, onProgress: (Long) -> Unit = {}): Boolean {
         val file = File(context.filesDir, entry.storedName)
         FileInputStream(file).use { encryptedFile ->
@@ -112,16 +111,25 @@ object VaultStore {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
             val digest = MessageDigest.getInstance("SHA-256")
-            CipherInputStream(encryptedFile, cipher).use { decrypted ->
-                val buffer = ByteArray(64 * 1024)
-                var verified = 0L
-                while (true) {
-                    val count = decrypted.read(buffer)
-                    if (count < 0) break
-                    digest.update(buffer, 0, count)
-                    verified += count
+            val inputBuffer = ByteArray(64 * 1024)
+            var verified = 0L
+            while (true) {
+                val count = encryptedFile.read(inputBuffer)
+                if (count < 0) break
+                if (count == 0) continue
+                val plain = cipher.update(inputBuffer, 0, count)
+                if (plain != null && plain.isNotEmpty()) {
+                    digest.update(plain)
+                    verified += plain.size
                     onProgress(verified)
                 }
+            }
+            // doFinal validates the GCM authentication tag; tampered/truncated data throws here.
+            val finalBytes = cipher.doFinal()
+            if (finalBytes.isNotEmpty()) {
+                digest.update(finalBytes)
+                verified += finalBytes.size
+                onProgress(verified)
             }
             return MessageDigest.isEqual(digest.digest(), expectedDigest)
         }
