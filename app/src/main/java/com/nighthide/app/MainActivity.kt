@@ -113,6 +113,7 @@ private fun NightHideApp(activity: FragmentActivity) {
     var transferEnabled by remember { mutableStateOf(SecurityStore.transferEnabled(context)) }
     var documentPickerOpen by remember { mutableStateOf(false) }
     var importBytes by remember { mutableLongStateOf(0L) }
+    var importPhase by remember { mutableStateOf("") }
     var importing by remember { mutableStateOf(false) }
     val importScope = rememberCoroutineScope()
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -168,6 +169,7 @@ private fun NightHideApp(activity: FragmentActivity) {
         if (uri != null) {
             importing = true
             importBytes = 0L
+            importPhase = "در حال رمزگذاری فایل..."
             message = "انتقال شروع شد؛ فایل به‌صورت تکه‌ای رمزگذاری می‌شود..."
             importScope.launch {
                 try {
@@ -189,7 +191,10 @@ private fun NightHideApp(activity: FragmentActivity) {
                         }
                         val savedEntry = result.first
                         try {
-                            check(VaultStore.verifyStream(context, savedEntry, result.second)) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
+                            importPhase = "در حال بررسی و تطبیق نسخه رمزگذاری‌شده..."
+                            importBytes = 0L
+                            check(VaultStore.verifyStream(context, savedEntry, result.second) { checked -> importBytes = checked }) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
+                            importPhase = "در حال حذف نسخه اصلی از محل انتخاب‌شده..."
                             val removedByDocuments = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
                             val removed = removedByDocuments || runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false)
                             check(removed) { "حذف نسخه اصلی توسط برنامه مدیریت فایل مجاز نشد." }
@@ -205,6 +210,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                     message = "انتقال انجام نشد: " + (error.message ?: "خطای نامشخص")
                 } finally {
                     importing = false
+                    importPhase = ""
                 }
             }
         }
@@ -372,7 +378,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  انتقال فایل به گاوصندوق") }
                     Text(message, color = Purple, fontSize = 11.sp)
                     if (importing) {
-                        Text("حجم پردازش‌شده: " + "%.1f".format(importBytes / (1024.0 * 1024.0)) + " مگابایت", color = Muted, fontSize = 11.sp)
+                        Text(importPhase + "  " + "%.1f".format(importBytes / (1024.0 * 1024.0)) + " مگابایت", color = Muted, fontSize = 11.sp)
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Purple, trackColor = Panel)
                     }
                     Spacer(Modifier.height(14.dp))
