@@ -8,6 +8,8 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import android.widget.VideoView
 import androidx.compose.ui.graphics.toArgb
 import android.content.Context
@@ -164,18 +166,38 @@ private fun NightHideApp(activity: FragmentActivity) {
                         android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
             }
-            val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':') ?: "private-file"
-            val mime = context.contentResolver.getType(uri) ?: "*/*"
+            // Resolve the real display name and MIME type; MediaStore video URIs often end in a numeric ID.
+            val displayName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+                }
+            val name = displayName?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':')?.takeIf { it.isNotBlank() }
+                ?: "private-file"
+            val extension = name.substringAfterLast('.', "").lowercase()
+            val detectedMime = context.contentResolver.getType(uri)
+                ?.takeUnless { it == "*/*" || it == "application/octet-stream" }
+            val mime = detectedMime
+                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                ?: "application/octet-stream"
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 ?: error("خواندن فایل انتخاب‌شده ممکن نشد.")
+            check(bytes.isNotEmpty()) { "فایل انتخاب‌شده خالی است یا قابل خواندن نیست." }
             VaultStore.add(context, name, mime, bytes, uri.toString())
             val savedEntry = VaultStore.list(context).firstOrNull { it.sourceUri == uri.toString() }
                 ?: error("فایل در گاوصندوق پیدا نشد.")
             try {
                 val verifiedBytes = VaultStore.read(context, savedEntry)
                 check(verifiedBytes.contentEquals(bytes)) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
-                val removed = DocumentsContract.deleteDocument(context.contentResolver, uri)
-                check(removed) { "مدیریت فایل گوشی اجازه حذف نسخه اصلی را نداد. نسخه اصلی حذف نشده است." }
+                // SAF providers and MediaStore expose different deletion APIs; try the provider API first,
+                // then ContentResolver.delete for MediaStore-backed document URIs.
+                val removedByDocuments = runCatching {
+                    DocumentsContract.deleteDocument(context.contentResolver, uri)
+                }.getOrDefault(false)
+                val removed = removedByDocuments || runCatching {
+                    context.contentResolver.delete(uri, null, null) > 0
+                }.getOrDefault(false)
+                check(removed) { "مدیریت فایل گوشی اجازه حذف نسخه اصلی را نداد؛ فایل به‌صورت امن منتقل نشد." }
             } catch (error: Throwable) {
                 // Never leave a misleading duplicate in the vault when the source could not be removed.
                 VaultStore.delete(context, savedEntry)
