@@ -78,6 +78,9 @@ import java.text.DateFormat
 import java.util.Date
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Night = Color(0xFF080910)
 private val Panel = Color(0xFF151321)
@@ -108,6 +111,8 @@ private fun NightHideApp(activity: FragmentActivity) {
     var galleryCategory by remember { mutableStateOf("photos") }
     var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context) && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var transferEnabled by remember { mutableStateOf(SecurityStore.transferEnabled(context)) }
+    var documentPickerOpen by remember { mutableStateOf(false) }
+    val importScope = rememberCoroutineScope()
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingCapture by remember { mutableStateOf(false) }
     val currentScreen by rememberUpdatedState(screen)
@@ -115,7 +120,7 @@ private fun NightHideApp(activity: FragmentActivity) {
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && currentScreen == "vault") {
+            if (event == Lifecycle.Event.ON_STOP && currentScreen == "vault" && !documentPickerOpen) {
                 screen = "compass"
                 password = ""
                 message = ""
@@ -157,55 +162,63 @@ private fun NightHideApp(activity: FragmentActivity) {
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) runCatching {
-            // Keep a persistable grant so the selected original can be removed after vault verification.
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-            }
-            // Resolve the real display name and MIME type; MediaStore video URIs often end in a numeric ID.
-            val displayName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+        documentPickerOpen = false
+        if (uri != null) {
+            message = "در حال انتقال فایل؛ لطفاً تا پایان عملیات صبر کنید..."
+            importScope.launch {
+                try {
+                    val updatedEntries = withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                uri,
+                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            )
+                        }
+                        val displayName = context.contentResolver.query(
+                            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+                        }
+                        val name = displayName?.takeIf { it.isNotBlank() }
+                            ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':')?.takeIf { it.isNotBlank() }
+                            ?: "private-file"
+                        val extension = name.substringAfterLast('.', "").lowercase()
+                        val detectedMime = context.contentResolver.getType(uri)
+                            ?.takeUnless { it == "*/*" || it == "application/octet-stream" }
+                        val mime = detectedMime
+                            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                            ?: "application/octet-stream"
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: error("خواندن فایل انتخاب‌شده ممکن نشد.")
+                        check(bytes.isNotEmpty()) { "فایل انتخاب‌شده خالی است یا قابل خواندن نیست." }
+
+                        VaultStore.add(context, name, mime, bytes, uri.toString())
+                        val savedEntry = VaultStore.list(context).firstOrNull { it.sourceUri == uri.toString() }
+                            ?: error("فایل در گاوصندوق پیدا نشد.")
+                        try {
+                            val verifiedBytes = VaultStore.read(context, savedEntry)
+                            check(verifiedBytes.contentEquals(bytes)) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
+                            val removedByDocuments = runCatching {
+                                DocumentsContract.deleteDocument(context.contentResolver, uri)
+                            }.getOrDefault(false)
+                            val removed = removedByDocuments || runCatching {
+                                context.contentResolver.delete(uri, null, null) > 0
+                            }.getOrDefault(false)
+                            check(removed) { "حذف نسخه اصلی توسط برنامه مدیریت فایل مجاز نشد." }
+                        } catch (error: Throwable) {
+                            VaultStore.delete(context, savedEntry)
+                            throw error
+                        }
+                        VaultStore.list(context)
+                    }
+                    entries = updatedEntries
+                    message = "انتقال کامل شد؛ فایل رمزگذاری شد و نسخه اصلی حذف شد."
+                } catch (error: Throwable) {
+                    message = "انتقال انجام نشد: ${error.message ?: "خطای نامشخص"}"
                 }
-            val name = displayName?.takeIf { it.isNotBlank() }
-                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':')?.takeIf { it.isNotBlank() }
-                ?: "private-file"
-            val extension = name.substringAfterLast('.', "").lowercase()
-            val detectedMime = context.contentResolver.getType(uri)
-                ?.takeUnless { it == "*/*" || it == "application/octet-stream" }
-            val mime = detectedMime
-                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
-                ?: "application/octet-stream"
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: error("خواندن فایل انتخاب‌شده ممکن نشد.")
-            check(bytes.isNotEmpty()) { "فایل انتخاب‌شده خالی است یا قابل خواندن نیست." }
-            VaultStore.add(context, name, mime, bytes, uri.toString())
-            val savedEntry = VaultStore.list(context).firstOrNull { it.sourceUri == uri.toString() }
-                ?: error("فایل در گاوصندوق پیدا نشد.")
-            try {
-                val verifiedBytes = VaultStore.read(context, savedEntry)
-                check(verifiedBytes.contentEquals(bytes)) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
-                // SAF providers and MediaStore expose different deletion APIs; try the provider API first,
-                // then ContentResolver.delete for MediaStore-backed document URIs.
-                val removedByDocuments = runCatching {
-                    DocumentsContract.deleteDocument(context.contentResolver, uri)
-                }.getOrDefault(false)
-                val removed = removedByDocuments || runCatching {
-                    context.contentResolver.delete(uri, null, null) > 0
-                }.getOrDefault(false)
-                check(removed) { "مدیریت فایل گوشی اجازه حذف نسخه اصلی را نداد؛ فایل به‌صورت امن منتقل نشد." }
-            } catch (error: Throwable) {
-                // Never leave a misleading duplicate in the vault when the source could not be removed.
-                VaultStore.delete(context, savedEntry)
-                throw error
             }
-            entries = VaultStore.list(context)
-            message = "انتقال کامل شد؛ نسخه اصلی از محل انتخاب‌شده حذف و فقط نسخه رمزگذاری‌شده داخل NIGHT HIDE نگهداری می‌شود."
-        }.onFailure { message = "انتقال کامل نشد: ${it.message ?: "حذف نسخه اصلی ممکن نبود؛ عکس همچنان در گالری است."}" }
+        }
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri: Uri? ->
         val entry = pendingExport
@@ -365,7 +378,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                     Text("فایل‌ها به‌صورت رمزگذاری‌شده نگهداری می‌شوند.", color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.height(14.dp))
                     Button(onClick = {
-                        if (transferEnabled) importLauncher.launch(arrayOf("*/*"))
+                        if (transferEnabled) { documentPickerOpen = true; importLauncher.launch(arrayOf("*/*")) }
                         else message = "ابتدا مجوز انتقال فایل را از بخش مجوزها فعال کنید."
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  انتقال فایل به گاوصندوق") }
                     Text(message, color = Purple, fontSize = 11.sp)
