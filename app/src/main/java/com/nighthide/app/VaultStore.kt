@@ -99,7 +99,7 @@ object VaultStore {
     }
 
     /** Streams decryption and checks the GCM tag while hashing plaintext. */
-    fun verifyStream(context: Context, entry: VaultEntry, expectedDigest: ByteArray): Boolean {
+    fun verifyStream(context: Context, entry: VaultEntry, expectedDigest: ByteArray, onProgress: (Long) -> Unit = {}): Boolean {
         val file = File(context.filesDir, entry.storedName)
         FileInputStream(file).use { encryptedFile ->
             val iv = ByteArray(12)
@@ -114,10 +114,13 @@ object VaultStore {
             val digest = MessageDigest.getInstance("SHA-256")
             CipherInputStream(encryptedFile, cipher).use { decrypted ->
                 val buffer = ByteArray(64 * 1024)
+                var verified = 0L
                 while (true) {
                     val count = decrypted.read(buffer)
                     if (count < 0) break
                     digest.update(buffer, 0, count)
+                    verified += count
+                    onProgress(verified)
                 }
             }
             return MessageDigest.isEqual(digest.digest(), expectedDigest)
