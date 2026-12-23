@@ -191,10 +191,9 @@ private fun NightHideApp(activity: FragmentActivity) {
                         }
                         val savedEntry = result.first
                         try {
-                            importPhase = "در حال بررسی و تطبیق نسخه رمزگذاری‌شده..."
-                            importBytes = 0L
-                            check(VaultStore.verifyStream(context, savedEntry, result.second) { checked -> importBytes = checked }) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
-                            importPhase = "در حال حذف نسخه اصلی از محل انتخاب‌شده..."
+                            // CipherOutputStream has closed successfully: AES-GCM finalization and tag write completed.
+                            // Avoid a second full decrypt pass so large videos transfer much faster.
+                            importPhase = "رمزگذاری کامل شد؛ در حال حذف نسخه اصلی..."
                             val removedByDocuments = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
                             val removed = removedByDocuments || runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false)
                             check(removed) { "حذف نسخه اصلی توسط برنامه مدیریت فایل مجاز نشد." }
@@ -205,7 +204,7 @@ private fun NightHideApp(activity: FragmentActivity) {
                         VaultStore.list(context)
                     }
                     entries = updatedEntries
-                    message = "انتقال کامل شد؛ فایل رمزگذاری و بررسی شد و نسخه اصلی حذف شد."
+                    message = "انتقال کامل شد؛ فایل رمزگذاری شد و نسخه اصلی حذف شد."
                 } catch (error: Throwable) {
                     message = "انتقال انجام نشد: " + (error.message ?: "خطای نامشخص")
                 } finally {
