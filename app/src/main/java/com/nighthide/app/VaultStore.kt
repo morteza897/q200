@@ -156,7 +156,7 @@ object VaultStore {
             }
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
-            val buffer = ByteArray(64 * 1024)
+            val buffer = ByteArray(1024 * 1024)
             var total = 0L
             while (true) {
                 val count = encrypted.read(buffer)
