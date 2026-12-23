@@ -112,6 +112,8 @@ private fun NightHideApp(activity: FragmentActivity) {
     var captureEnabled by remember { mutableStateOf(SecurityStore.captureEnabled(context) && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var transferEnabled by remember { mutableStateOf(SecurityStore.transferEnabled(context)) }
     var documentPickerOpen by remember { mutableStateOf(false) }
+    var importBytes by remember { mutableLongStateOf(0L) }
+    var importing by remember { mutableStateOf(false) }
     val importScope = rememberCoroutineScope()
     var cameraCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingCapture by remember { mutableStateOf(false) }
@@ -164,47 +166,32 @@ private fun NightHideApp(activity: FragmentActivity) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         documentPickerOpen = false
         if (uri != null) {
-            message = "در حال انتقال فایل؛ لطفاً تا پایان عملیات صبر کنید..."
+            importing = true
+            importBytes = 0L
+            message = "انتقال شروع شد؛ فایل به‌صورت تکه‌ای رمزگذاری می‌شود..."
             importScope.launch {
                 try {
                     val updatedEntries = withContext(Dispatchers.IO) {
                         runCatching {
-                            context.contentResolver.takePersistableUriPermission(
-                                uri,
-                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            )
+                            context.contentResolver.takePersistableUriPermission(uri,
+                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                         }
-                        val displayName = context.contentResolver.query(
-                            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-                        )?.use { cursor ->
+                        val displayName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                             if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
                         }
-                        val name = displayName?.takeIf { it.isNotBlank() }
-                            ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':')?.takeIf { it.isNotBlank() }
-                            ?: "private-file"
+                        val name = displayName?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfter(':')?.takeIf { it.isNotBlank() } ?: "private-file"
                         val extension = name.substringAfterLast('.', "").lowercase()
-                        val detectedMime = context.contentResolver.getType(uri)
-                            ?.takeUnless { it == "*/*" || it == "application/octet-stream" }
-                        val mime = detectedMime
-                            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
-                            ?: "application/octet-stream"
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: error("خواندن فایل انتخاب‌شده ممکن نشد.")
-                        check(bytes.isNotEmpty()) { "فایل انتخاب‌شده خالی است یا قابل خواندن نیست." }
-
-                        VaultStore.add(context, name, mime, bytes, uri.toString())
-                        val savedEntry = VaultStore.list(context).firstOrNull { it.sourceUri == uri.toString() }
-                            ?: error("فایل در گاوصندوق پیدا نشد.")
+                        val detectedMime = context.contentResolver.getType(uri)?.takeUnless { it == "*/*" || it == "application/octet-stream" }
+                        val mime = detectedMime ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "application/octet-stream"
+                        val input = context.contentResolver.openInputStream(uri) ?: error("خواندن فایل انتخاب‌شده ممکن نشد.")
+                        val result = input.use { stream ->
+                            VaultStore.addFromStream(context, name, mime, stream, uri.toString()) { copied -> importBytes = copied }
+                        }
+                        val savedEntry = result.first
                         try {
-                            val verifiedBytes = VaultStore.read(context, savedEntry)
-                            check(verifiedBytes.contentEquals(bytes)) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
-                            val removedByDocuments = runCatching {
-                                DocumentsContract.deleteDocument(context.contentResolver, uri)
-                            }.getOrDefault(false)
-                            val removed = removedByDocuments || runCatching {
-                                context.contentResolver.delete(uri, null, null) > 0
-                            }.getOrDefault(false)
+                            check(VaultStore.verifyStream(context, savedEntry, result.second)) { "بررسی نسخه رمزگذاری‌شده ناموفق بود." }
+                            val removedByDocuments = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
+                            val removed = removedByDocuments || runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false)
                             check(removed) { "حذف نسخه اصلی توسط برنامه مدیریت فایل مجاز نشد." }
                         } catch (error: Throwable) {
                             VaultStore.delete(context, savedEntry)
@@ -213,9 +200,11 @@ private fun NightHideApp(activity: FragmentActivity) {
                         VaultStore.list(context)
                     }
                     entries = updatedEntries
-                    message = "انتقال کامل شد؛ فایل رمزگذاری شد و نسخه اصلی حذف شد."
+                    message = "انتقال کامل شد؛ فایل رمزگذاری و بررسی شد و نسخه اصلی حذف شد."
                 } catch (error: Throwable) {
-                    message = "انتقال انجام نشد: ${error.message ?: "خطای نامشخص"}"
+                    message = "انتقال انجام نشد: " + (error.message ?: "خطای نامشخص")
+                } finally {
+                    importing = false
                 }
             }
         }
@@ -382,6 +371,10 @@ private fun NightHideApp(activity: FragmentActivity) {
                         else message = "ابتدا مجوز انتقال فایل را از بخش مجوزها فعال کنید."
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("＋  انتقال فایل به گاوصندوق") }
                     Text(message, color = Purple, fontSize = 11.sp)
+                    if (importing) {
+                        Text("حجم پردازش‌شده: " + "%.1f".format(importBytes / (1024.0 * 1024.0)) + " مگابایت", color = Muted, fontSize = 11.sp)
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Purple, trackColor = Panel)
+                    }
                     Spacer(Modifier.height(14.dp))
                     val securityCount = entries.count { it.name.startsWith("Security-") }
                     val photoCount = entries.count { !it.name.startsWith("Security-") && it.mime.startsWith("image/") }
