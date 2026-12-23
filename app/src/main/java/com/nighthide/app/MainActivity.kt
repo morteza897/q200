@@ -685,7 +685,7 @@ private fun VaultPreviewDialog(entry: VaultEntry, onDismiss: () -> Unit) {
         runCatching {
             val folder = File(context.cacheDir, "external-previews").apply { mkdirs() }
             folder.listFiles()?.forEach { it.delete() }
-            val safeName = entry.name.substringAfterLast('/').substringAfterLast('\\\\')
+            val safeName = entry.name.substringAfterLast('/')
                 .replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "private-file" }
             val file = File(folder, "${System.currentTimeMillis()}-$safeName")
             java.io.FileOutputStream(file).use { output ->
