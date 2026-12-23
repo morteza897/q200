@@ -144,16 +144,48 @@ object VaultStore {
         saveList(context, list(context) + VaultEntry(name, stored, mime, System.currentTimeMillis(), sourceUri))
     }
 
+    /** Decrypts a vault item in bounded chunks and validates its GCM tag at EOF. */
+    fun decryptToOutput(context: Context, entry: VaultEntry, output: java.io.OutputStream, onProgress: (Long) -> Unit = {}) {
+        FileInputStream(File(context.filesDir, entry.storedName)).use { encrypted ->
+            val iv = ByteArray(12)
+            var offset = 0
+            while (offset < iv.size) {
+                val count = encrypted.read(iv, offset, iv.size - offset)
+                require(count > 0) { "فایل رمزگذاری‌شده ناقص است." }
+                offset += count
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val count = encrypted.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                val plain = cipher.update(buffer, 0, count)
+                if (plain != null && plain.isNotEmpty()) {
+                    output.write(plain)
+                    total += plain.size
+                    onProgress(total)
+                }
+            }
+            val tail = cipher.doFinal()
+            if (tail.isNotEmpty()) {
+                output.write(tail)
+                total += tail.size
+                onProgress(total)
+            }
+            output.flush()
+        }
+    }
+
     fun read(context: Context, entry: VaultEntry): ByteArray {
-        val encrypted = File(context.filesDir, entry.storedName).readBytes()
-        require(encrypted.size > 12) { "Invalid encrypted file" }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, encrypted.copyOfRange(0, 12)))
-        return cipher.doFinal(encrypted.copyOfRange(12, encrypted.size))
+        val output = java.io.ByteArrayOutputStream()
+        decryptToOutput(context, entry, output)
+        return output.toByteArray()
     }
 
     fun restoreToDevice(context: Context, entry: VaultEntry): android.net.Uri {
-        val bytes = read(context, entry)
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, entry.name)
@@ -176,8 +208,9 @@ object VaultStore {
         }
         val uri = resolver.insert(collection, values) ?: error("ساخت فایل در حافظه گوشی ممکن نشد.")
         try {
-            resolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
-                ?: error("نوشتن فایل بازگردانی‌شده ممکن نشد.")
+            resolver.openOutputStream(uri, "w")?.use { output ->
+                decryptToOutput(context, entry, output)
+            } ?: error("نوشتن فایل بازگردانی‌شده ممکن نشد.")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                 resolver.update(uri, ready, null, null)
