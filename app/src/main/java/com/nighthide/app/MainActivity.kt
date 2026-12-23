@@ -106,6 +106,8 @@ private fun NightHideApp(activity: FragmentActivity) {
     var message by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf(VaultStore.list(context)) }
     var pendingExport by remember { mutableStateOf<VaultEntry?>(null) }
+    var pendingRestore by remember { mutableStateOf<VaultEntry?>(null) }
+    var restoring by remember { mutableStateOf(false) }
     var previewEntry by remember { mutableStateOf<VaultEntry?>(null) }
     var videoEntry by remember { mutableStateOf<VaultEntry?>(null) }
     var galleryCategory by remember { mutableStateOf("photos") }
@@ -156,6 +158,29 @@ private fun NightHideApp(activity: FragmentActivity) {
         }
         (rotationSensor ?: fallbackSensor)?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
         onDispose { manager.unregisterListener(listener) }
+    }
+
+    val restorePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val entry = pendingRestore
+        pendingRestore = null
+        if (granted && entry != null) {
+            restoring = true
+            message = "در حال بازگردانی فایل؛ لطفاً صبر کنید..."
+            importScope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { VaultStore.restoreToDevice(context, entry) } }
+                result.onSuccess {
+                    entries = withContext(Dispatchers.IO) { VaultStore.list(context) }
+                    message = when {
+                        entry.mime.startsWith("image/") -> "عکس به تصاویر گالری گوشی بازگردانی شد."
+                        entry.mime.startsWith("video/") -> "ویدئو به بخش فیلم‌های گوشی بازگردانی شد."
+                        else -> "فایل به پوشه NIGHT HIDE در بخش دانلودها/فایل‌های گوشی بازگردانی شد."
+                    }
+                }.onFailure { error -> message = "بازگردانی ناموفق بود؛ نسخه داخل گاوصندوق حفظ شد. ${error.message ?: ""}" }
+                restoring = false
+            }
+        } else if (entry != null) {
+            message = "برای بازگردانی در این نسخه اندروید، مجوز ذخیره‌سازی لازم است."
+        }
     }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -437,20 +462,28 @@ private fun NightHideApp(activity: FragmentActivity) {
                         onBack = { screen = "vault" },
                         onOpen = { entry -> if (entry.mime.startsWith("video/")) videoEntry = entry else previewEntry = entry },
                         onExport = { entry ->
-                            message = "در حال بازگردانی فایل؛ لطفاً صبر کنید..."
-                            importScope.launch {
-                                val result = withContext(Dispatchers.IO) {
-                                    runCatching { VaultStore.restoreToDevice(context, entry) }
-                                }
-                                result.onSuccess {
-                                    entries = withContext(Dispatchers.IO) { VaultStore.list(context) }
-                                    message = when {
-                                        entry.mime.startsWith("image/") -> "عکس به تصاویر گالری گوشی بازگردانی شد."
-                                        entry.mime.startsWith("video/") -> "ویدئو به بخش فیلم‌های گوشی بازگردانی شد."
-                                        else -> "فایل به پوشه NIGHT HIDE در بخش دانلودها/فایل‌های گوشی بازگردانی شد."
+                            if (restoring) {
+                                message = "یک بازگردانی دیگر در حال انجام است؛ لطفاً صبر کنید."
+                            } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                                pendingRestore = entry
+                                restorePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            } else {
+                                restoring = true
+                                message = "در حال بازگردانی فایل؛ لطفاً صبر کنید..."
+                                importScope.launch {
+                                    val result = withContext(Dispatchers.IO) { runCatching { VaultStore.restoreToDevice(context, entry) } }
+                                    result.onSuccess {
+                                        entries = withContext(Dispatchers.IO) { VaultStore.list(context) }
+                                        message = when {
+                                            entry.mime.startsWith("image/") -> "عکس به تصاویر گالری گوشی بازگردانی شد."
+                                            entry.mime.startsWith("video/") -> "ویدئو به بخش فیلم‌های گوشی بازگردانی شد."
+                                            else -> "فایل به پوشه NIGHT HIDE در بخش دانلودها/فایل‌های گوشی بازگردانی شد."
+                                        }
+                                    }.onFailure { error ->
+                                        message = "بازگردانی ناموفق بود؛ نسخه داخل گاوصندوق حفظ شد. " + (error.message ?: "")
                                     }
-                                }.onFailure { error ->
-                                    message = "بازگردانی ناموفق بود؛ نسخه داخل گاوصندوق حفظ شد. " + (error.message ?: "")
+                                    restoring = false
                                 }
                             }
                         }
@@ -549,7 +582,6 @@ private fun VaultVideoDialog(entry: VaultEntry, onDismiss: () -> Unit) {
         result.onSuccess { file ->
             tempFile = file
             ready = true
-            videoView?.setVideoPath(file.absolutePath)
         }.onFailure { error = it.message ?: "پخش ویدئو ممکن نیست." }
     }
 
@@ -568,8 +600,12 @@ private fun VaultVideoDialog(entry: VaultEntry, onDismiss: () -> Unit) {
                 val file = tempFile
                 if (ready && file != null && view.tag != file.absolutePath) {
                     view.tag = file.absolutePath
-                    view.setVideoPath(file.absolutePath)
                     view.setOnPreparedListener { player -> player.start() }
+                    view.setOnErrorListener { _, what, extra ->
+                        error = "پخش ویدئو با خطا روبه‌رو شد ($what/$extra)."
+                        true
+                    }
+                    view.setVideoPath(file.absolutePath)
                 }
             }, modifier = Modifier.fillMaxWidth().height(260.dp))
             if (!ready && error == null) {
