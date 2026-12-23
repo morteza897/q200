@@ -669,77 +669,71 @@ private fun VaultEntryRow(
 @Composable
 private fun VaultPreviewDialog(entry: VaultEntry, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var bitmap by remember(entry.storedName) { mutableStateOf<Bitmap?>(null) }
-    var textContent by remember(entry.storedName) { mutableStateOf<String?>(null) }
-    var error by remember(entry.storedName) { mutableStateOf<String?>(null) }
     var loading by remember(entry.storedName) { mutableStateOf(true) }
+    var error by remember(entry.storedName) { mutableStateOf<String?>(null) }
+    var launched by remember(entry.storedName) { mutableStateOf(false) }
+    var previewFile by remember(entry.storedName) { mutableStateOf<File?>(null) }
+    val viewerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        previewFile?.delete()
+        previewFile = null
+        onDismiss()
+    }
 
     LaunchedEffect(entry.storedName) {
         runCatching {
-            val bytes = VaultStore.read(context, entry)
-            when {
-                entry.mime.startsWith("image/") -> {
-                    bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        ?: error("نمایش این تصویر ممکن نیست.")
+            val folder = File(context.cacheDir, "external-previews").apply { mkdirs() }
+            folder.listFiles()?.forEach { it.delete() }
+            val safeName = entry.name.substringAfterLast('/').substringAfterLast('\\\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "private-file" }
+            val file = File(folder, "${System.currentTimeMillis()}-$safeName")
+            java.io.FileOutputStream(file).use { output ->
+                withContext(Dispatchers.IO) {
+                    VaultStore.decryptToOutput(context, entry, output)
                 }
-                entry.mime == "application/pdf" || entry.name.endsWith(".pdf", ignoreCase = true) -> {
-                    val file = File(context.cacheDir, "preview-${entry.storedName}.pdf")
-                    try {
-                        file.writeBytes(bytes)
-                        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-                            PdfRenderer(descriptor).use { renderer ->
-                                if (renderer.pageCount == 0) error("فایل PDF صفحه‌ای ندارد.")
-                                renderer.openPage(0).use { page ->
-                                    val scale = minOf(2f, 1400f / page.width.toFloat())
-                                    val image = Bitmap.createBitmap(
-                                        (page.width * scale).toInt().coerceAtLeast(1),
-                                        (page.height * scale).toInt().coerceAtLeast(1),
-                                        Bitmap.Config.ARGB_8888
-                                    )
-                                    page.render(image, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                    bitmap = image
-                                }
-                            }
-                        }
-                    } finally {
-                        file.delete()
-                    }
-                }
-                entry.mime.startsWith("text/") || entry.name.endsWith(".txt", true) ||
-                    entry.name.endsWith(".json", true) || entry.name.endsWith(".xml", true) -> {
-                    textContent = bytes.toString(Charsets.UTF_8).take(200_000)
-                }
-                else -> error("پیش‌نمایش این نوع فایل درون برنامه پشتیبانی نمی‌شود؛ می‌توانید آن را بازیابی کنید.")
             }
-        }.onFailure { error = it.message ?: "خواندن فایل ناموفق بود." }
-        loading = false
+            previewFile = file
+            val extension = entry.name.substringAfterLast('.', "").lowercase()
+            val detectedMime = entry.mime.takeIf { it.isNotBlank() && it != "*/*" && it != "application/octet-stream" }
+                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                ?: "*/*"
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file
+            )
+            val viewIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, detectedMime)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            launched = true
+            viewerLauncher.launch(android.content.Intent.createChooser(viewIntent, "باز کردن فایل با برنامه گوشی"))
+        }.onFailure {
+            error = it.message ?: "باز کردن فایل ناموفق بود."
+            loading = false
+        }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = 680.dp)
-                .background(Panel, RoundedCornerShape(18.dp)).padding(16.dp)
-        ) {
-            Text(entry.name, color = Purple, fontSize = 16.sp)
-            Spacer(Modifier.height(12.dp))
-            when {
-                loading -> CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.CenterHorizontally))
-                bitmap != null -> Image(
-                    bitmap = bitmap!!.asImageBitmap(),
-                    contentDescription = entry.name,
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                    contentScale = ContentScale.Fit
-                )
-                textContent != null -> Text(
-                    textContent!!,
-                    color = Color.White,
-                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                )
-                else -> Text(error ?: "فایل قابل نمایش نیست.", color = Muted)
+    if (loading && error == null) {
+        Dialog(onDismissRequest = onDismiss) {
+            Column(
+                Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CircularProgressIndicator(color = Purple)
+                Spacer(Modifier.height(14.dp))
+                Text("در حال آماده‌سازی فایل برای برنامه‌های گوشی...", color = Color.White, fontSize = 13.sp)
+                Text(entry.name, color = Muted, fontSize = 11.sp)
             }
-            Spacer(Modifier.height(12.dp))
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text("بستن", color = Purple)
+        }
+    } else if (error != null) {
+        Dialog(onDismissRequest = onDismiss) {
+            Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(18.dp)) {
+                Text("باز کردن فایل ممکن نشد", color = Purple, fontSize = 16.sp)
+                Spacer(Modifier.height(10.dp))
+                Text(error ?: "", color = Color.White, fontSize = 12.sp)
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                    Text("بستن", color = Purple)
+                }
             }
         }
     }
