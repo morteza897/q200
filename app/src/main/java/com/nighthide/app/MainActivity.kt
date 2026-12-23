@@ -438,16 +438,21 @@ private fun NightHideApp(activity: FragmentActivity) {
                         onBack = { screen = "vault" },
                         onOpen = { entry -> if (entry.mime.startsWith("video/")) videoEntry = entry else previewEntry = entry },
                         onExport = { entry ->
-                            runCatching {
-                                VaultStore.restoreToDevice(context, entry)
-                                entries = VaultStore.list(context)
-                                message = when {
-                                    entry.mime.startsWith("image/") -> "عکس به تصاویر گالری گوشی بازگردانی شد."
-                                    entry.mime.startsWith("video/") -> "ویدئو به بخش فیلم‌های گوشی بازگردانی شد."
-                                    else -> "فایل به پوشه NIGHT HIDE در بخش دانلودها/فایل‌های گوشی بازگردانی شد."
+                            message = "در حال بازگردانی فایل؛ لطفاً صبر کنید..."
+                            importScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching { VaultStore.restoreToDevice(context, entry) }
                                 }
-                            }.onFailure { error ->
-                                message = "بازگردانی ناموفق بود؛ نسخه داخل گاوصندوق حفظ شد. " + (error.message ?: "")
+                                result.onSuccess {
+                                    entries = withContext(Dispatchers.IO) { VaultStore.list(context) }
+                                    message = when {
+                                        entry.mime.startsWith("image/") -> "عکس به تصاویر گالری گوشی بازگردانی شد."
+                                        entry.mime.startsWith("video/") -> "ویدئو به بخش فیلم‌های گوشی بازگردانی شد."
+                                        else -> "فایل به پوشه NIGHT HIDE در بخش دانلودها/فایل‌های گوشی بازگردانی شد."
+                                    }
+                                }.onFailure { error ->
+                                    message = "بازگردانی ناموفق بود؛ نسخه داخل گاوصندوق حفظ شد. " + (error.message ?: "")
+                                }
                             }
                         }
                     )
@@ -531,30 +536,54 @@ private fun VaultVideoDialog(entry: VaultEntry, onDismiss: () -> Unit) {
     var error by remember(entry.storedName) { mutableStateOf<String?>(null) }
     var videoView by remember(entry.storedName) { mutableStateOf<VideoView?>(null) }
     var tempFile by remember(entry.storedName) { mutableStateOf<File?>(null) }
+    var ready by remember(entry.storedName) { mutableStateOf(false) }
+
     LaunchedEffect(entry.storedName) {
-        runCatching {
-            val file = File(context.cacheDir, "play-" + entry.storedName + "." + entry.name.substringAfterLast(".", "mp4"))
-            file.writeBytes(VaultStore.read(context, entry))
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val extension = entry.name.substringAfterLast(".", "mp4").replace(Regex("[^A-Za-z0-9]"), "").ifBlank { "mp4" }
+                val file = File(context.cacheDir, "play-" + entry.storedName + "." + extension)
+                file.outputStream().use { output -> VaultStore.decryptToOutput(context, entry, output) }
+                file
+            }
+        }
+        result.onSuccess { file ->
             tempFile = file
+            ready = true
             videoView?.setVideoPath(file.absolutePath)
-            videoView?.start()
         }.onFailure { error = it.message ?: "پخش ویدئو ممکن نیست." }
     }
-    Dialog(onDismissRequest = { videoView?.stopPlayback(); tempFile?.delete(); onDismiss() }) {
+
+    fun closePlayer() {
+        videoView?.stopPlayback()
+        tempFile?.delete()
+        onDismiss()
+    }
+
+    Dialog(onDismissRequest = { closePlayer() }) {
         Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(12.dp)) {
             Text(entry.name, color = Purple)
-            AndroidView(factory = { ctx -> VideoView(ctx).also { view ->
-                videoView = view
-                tempFile?.let { view.setVideoPath(it.absolutePath); view.start() }
-            } }, modifier = Modifier.fillMaxWidth().height(260.dp))
+            AndroidView(factory = { ctx ->
+                VideoView(ctx).also { view -> videoView = view }
+            }, update = { view ->
+                val file = tempFile
+                if (ready && file != null && view.tag != file.absolutePath) {
+                    view.tag = file.absolutePath
+                    view.setVideoPath(file.absolutePath)
+                    view.setOnPreparedListener { player -> player.start() }
+                }
+            }, modifier = Modifier.fillMaxWidth().height(260.dp))
+            if (!ready && error == null) {
+                CircularProgressIndicator(color = Purple, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("در حال آماده‌سازی پخش ویدئو...", color = Muted)
+            }
             error?.let { Text(it, color = Color(0xFFFF7777)) }
-            TextButton(onClick = { videoView?.stopPlayback(); tempFile?.delete(); onDismiss() }, modifier = Modifier.align(Alignment.End)) {
+            TextButton(onClick = { closePlayer() }, modifier = Modifier.align(Alignment.End)) {
                 Text("بستن", color = Purple)
             }
         }
     }
 }
-
 @Composable
 private fun VaultEntryRow(
     entry: VaultEntry,
