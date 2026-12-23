@@ -10,6 +10,12 @@ import android.security.keystore.KeyProperties
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.SequenceInputStream
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
+import java.security.MessageDigest
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -46,6 +52,76 @@ object VaultStore {
         val array = JSONArray()
         entries.forEach { e -> array.put(JSONObject().put("name", e.name).put("stored", e.storedName).put("mime", e.mime).put("added", e.addedAt).put("sourceUri", e.sourceUri ?: "")) }
         prefs(context).edit().putString(ITEMS, array.toString()).apply()
+    }
+
+    /**
+     * Encrypts a large source stream in bounded 64 KiB chunks. Returns only after
+     * the GCM authentication tag has been written and the file is closed.
+     */
+    fun addFromStream(
+        context: Context,
+        name: String,
+        mime: String,
+        input: java.io.InputStream,
+        sourceUri: String? = null,
+        onProgress: (Long) -> Unit = {}
+    ): Pair<VaultEntry, ByteArray> {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val stored = "vault_" + java.util.UUID.randomUUID().toString() + ".bin"
+        val target = File(context.filesDir, stored)
+        val digest = MessageDigest.getInstance("SHA-256")
+        var total = 0L
+        try {
+            FileOutputStream(target).use { fileOut ->
+                fileOut.write(cipher.iv)
+                CipherOutputStream(fileOut, cipher).use { encryptedOut ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        digest.update(buffer, 0, count)
+                        encryptedOut.write(buffer, 0, count)
+                        total += count
+                        onProgress(total)
+                    }
+                }
+            }
+            check(total > 0L) { "فایل انتخاب‌شده خالی است یا قابل خواندن نیست." }
+            val entry = VaultEntry(name, stored, mime, System.currentTimeMillis(), sourceUri)
+            saveList(context, list(context) + entry)
+            return entry to digest.digest()
+        } catch (error: Throwable) {
+            target.delete()
+            throw error
+        }
+    }
+
+    /** Streams decryption and checks the GCM tag while hashing plaintext. */
+    fun verifyStream(context: Context, entry: VaultEntry, expectedDigest: ByteArray): Boolean {
+        val file = File(context.filesDir, entry.storedName)
+        FileInputStream(file).use { encryptedFile ->
+            val iv = ByteArray(12)
+            var offset = 0
+            while (offset < iv.size) {
+                val count = encryptedFile.read(iv, offset, iv.size - offset)
+                if (count < 0) return false
+                offset += count
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
+            val digest = MessageDigest.getInstance("SHA-256")
+            CipherInputStream(encryptedFile, cipher).use { decrypted ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = decrypted.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return MessageDigest.isEqual(digest.digest(), expectedDigest)
+        }
     }
 
     fun add(context: Context, name: String, mime: String, bytes: ByteArray, sourceUri: String? = null) {
